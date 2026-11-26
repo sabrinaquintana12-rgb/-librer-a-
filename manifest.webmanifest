@@ -1,0 +1,26 @@
+{
+  "name": "Mi Biblioteca",
+  "short_name": "Biblioteca",
+  "lang": "es",
+  "description": "Biblioteca digital: lee PDF, EPUB y TXT con progreso, estanterías y subrayados.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#11151c",
+  "theme_color": "#1b6a56",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
