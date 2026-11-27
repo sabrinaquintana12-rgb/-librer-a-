@@ -2,13 +2,13 @@
   "name": "Mi Biblioteca",
   "short_name": "Biblioteca",
   "lang": "es",
-  "description": "Biblioteca digital: lee PDF, EPUB y TXT con progreso, estanterías y subrayados.",
+  "description": "Biblioteca digital: lee PDF, EPUB y TXT con notas, marcadores, subrayados y estantería.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#11151c",
-  "theme_color": "#1b6a56",
+  "background_color": "#130d1f",
+  "theme_color": "#6d3fc0",
   "icons": [
     {
       "src": "icon-192.png",

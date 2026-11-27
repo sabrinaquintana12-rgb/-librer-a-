@@ -1,13 +1,11 @@
-MI BIBLIOTECA - app instalable (PWA)
+MI BIBLIOTECA v2 - app instalable (PWA)
 
-1) Sube esta carpeta a un hosting con HTTPS (gratis):
-   - Netlify Drop: entra a app.netlify.com/drop y arrastra la carpeta.
-   - GitHub Pages, Cloudflare Pages o similar.
-2) Abre la direccion que te den en el telefono o tablet.
-3) Instala:
-   - Android (Chrome): menu ⋮ > "Instalar app" o "Agregar a pantalla principal".
-   - iPhone/iPad (Safari): boton Compartir > "Agregar a pantalla de inicio".
-4) La primera vez necesita internet; despues abre sin conexion.
+ACTUALIZAR en GitHub (tu repositorio ya existe):
+1) Extrae este zip en "Mis archivos".
+2) En tu repositorio de GitHub: Add file > Upload files.
+3) Selecciona los 5 archivos (index.html, sw.js, manifest.webmanifest, icon-192.png, icon-512.png).
+   Al llevar el mismo nombre, reemplazan a los anteriores.
+4) Commit changes.
+5) Espera 1-2 minutos. Abre la app DOS veces (la primera descarga la version nueva, la segunda ya la usa).
 
-Tus libros se guardan en el dispositivo (no se sincronizan entre equipos).
-Para un APK de Android: pega tu direccion en pwabuilder.com.
+Tus libros, notas y subrayados NO se pierden: viven en el navegador, no en GitHub.
