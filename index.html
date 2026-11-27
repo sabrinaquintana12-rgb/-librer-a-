@@ -198,6 +198,27 @@ body.dragging{-webkit-user-select:none;user-select:none;cursor:grabbing}
 #dim{position:absolute;inset:0;z-index:40;background:#000;opacity:0;pointer-events:none}
 #rmark.on svg{fill:currentColor}
 #vmenu input[type=range]{width:100%;accent-color:var(--racc)}
+
+/* historias */
+#stories{position:fixed;inset:0;z-index:25;background:var(--bg);color:var(--fg);overflow:auto;-webkit-overflow-scrolling:touch}
+.st-top{position:sticky;top:0;z-index:2;background:var(--bg);display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-block:calc(8px + env(safe-area-inset-top,0px)) 8px;padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));border-bottom:1px solid var(--line)}
+.st-top h2{font:600 22px var(--font-display);margin:0;flex:1;min-width:0}
+.st-body{max-width:760px;margin:0 auto;padding-block:16px calc(40px + env(safe-area-inset-bottom,0px));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.stseg{display:flex;gap:6px;flex-wrap:wrap}
+.stseg button{padding:8px 13px;border-radius:999px;border:1px solid var(--line);background:var(--surface);font-size:14px}
+.stseg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.stcard{display:grid;gap:16px}
+.stcard .l{font-size:12px;color:var(--muted);margin-bottom:6px;display:block}
+.stcard input[type=text]{width:100%;border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:10px;padding:10px 12px}
+.stTitle{font:600 22px var(--font-display)!important}
+.stText{width:100%;min-height:55vh;border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:12px;padding:14px;font:17px/1.65 var(--font-display);resize:none}
+.stbar{position:sticky;bottom:calc(8px + env(safe-area-inset-bottom,0px));display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:var(--bg);padding-block:8px;border-top:1px solid var(--line)}
+.stbar .grow{flex:1}
+.stlist{display:grid;gap:12px}
+.stitem{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:8px}
+.stt{font:600 18px var(--font-display);overflow-wrap:anywhere}
+.stp{color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 
@@ -205,6 +226,7 @@ body.dragging{-webkit-user-select:none;user-select:none;cursor:grabbing}
   <header class="top gut">
     <div class="row">
       <h1>Mi Biblioteca</h1>
+      <button class="ibtn" id="bStory" aria-label="Historias"></button>
       <button class="ibtn" id="bSearch" aria-label="Buscar"></button>
       <button class="ibtn" id="bSort" aria-label="Ordenar"></button>
       <button class="btn primary" id="bAdd" style="display:flex;gap:6px;align-items:center"></button>
@@ -222,6 +244,15 @@ body.dragging{-webkit-user-select:none;user-select:none;cursor:grabbing}
 <input type="file" id="covIn" accept="image/*" hidden>
 <div id="toast" hidden></div>
 <div id="sheet" class="sheet" hidden><div class="scrim"></div><div class="panel" id="sheetBody"></div></div>
+
+<div id="stories" hidden>
+  <header class="st-top">
+    <button class="ibtn" id="stBack" aria-label="Volver a la biblioteca"></button>
+    <h2>Historias</h2>
+    <div class="stseg" id="stTabs"></div>
+  </header>
+  <div class="st-body" id="stBody"></div>
+</div>
 
 <div id="reader" hidden data-rt="light">
   <div id="rmain">
@@ -276,7 +307,8 @@ const ICON={
   close:'<path d="M6 6l12 12M18 6 6 18"/>',
   trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
   check:'<path d="m5 12 5 5 9-10"/>',
-  bookmark:'<path d="M6 4h12v17l-6-4-6 4z"/>'
+  bookmark:'<path d="M6 4h12v17l-6-4-6 4z"/>',
+  pen:'<path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="m14 7 3 3"/>'
 };
 const ico=(n)=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
 let toastT;
@@ -287,12 +319,13 @@ const IDB={
   db:null,
   open(){return new Promise((ok,no)=>{
     if(!window.indexedDB){no(new Error('sin indexedDB'));return}
-    const r=indexedDB.open('mi-biblioteca',1);
-    r.onupgradeneeded=()=>{const d=r.result;
-      d.createObjectStore('books',{keyPath:'id',autoIncrement:true});
-      d.createObjectStore('files');
-      d.createObjectStore('shelves',{keyPath:'id',autoIncrement:true});
-      d.createObjectStore('highlights',{keyPath:'id',autoIncrement:true}).createIndex('book','bookId')};
+    const r=indexedDB.open('mi-biblioteca',2);
+    r.onupgradeneeded=()=>{const d=r.result,has=n=>d.objectStoreNames.contains(n);
+      if(!has('books'))d.createObjectStore('books',{keyPath:'id',autoIncrement:true});
+      if(!has('files'))d.createObjectStore('files');
+      if(!has('shelves'))d.createObjectStore('shelves',{keyPath:'id',autoIncrement:true});
+      if(!has('highlights'))d.createObjectStore('highlights',{keyPath:'id',autoIncrement:true}).createIndex('book','bookId');
+      if(!has('stories'))d.createObjectStore('stories',{keyPath:'id',autoIncrement:true})};
     r.onsuccess=()=>{this.db=r.result;ok()};r.onerror=()=>no(r.error);r.onblocked=()=>no(new Error('bloqueado'))})},
   s(n,m){return this.db.transaction(n,m||'readonly').objectStore(n)},
   r(q){return new Promise((ok,no)=>{q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)})},
@@ -304,7 +337,7 @@ const IDB={
   async delHlOf(id){for(const h of await this.hlOf(id))await this.del('highlights',h.id)}
 };
 const MEM={
-  d:{books:new Map(),files:new Map(),shelves:new Map(),highlights:new Map()},n:{books:1,shelves:1,highlights:1},
+  d:{books:new Map(),files:new Map(),shelves:new Map(),highlights:new Map(),stories:new Map()},n:{books:1,shelves:1,highlights:1,stories:1},
   async open(){},
   async all(n){return [...this.d[n].values()]},
   async get(n,k){return this.d[n].get(k)},
@@ -463,7 +496,7 @@ function detailSheet(id){
 
 /* ------------------------------------------------------------------ eventos de la biblioteca */
 $('#bAdd').innerHTML=ico('plus')+'<span>Agregar</span>';
-$('#bSearch').innerHTML=ico('search');$('#bSort').innerHTML=ico('sort');
+$('#bSearch').innerHTML=ico('search');$('#bStory').innerHTML=ico('pen');$('#stBack').innerHTML=ico('back');$('#bSort').innerHTML=ico('sort');
 $('#bAdd').onclick=()=>$('#fileIn').click();
 $('#bSearch').onclick=()=>{const r=$('#searchRow');r.hidden=!r.hidden;if(!r.hidden)$('#q').focus();else{query='';$('#q').value='';render()}};
 $('#q').oninput=e=>{query=e.target.value.trim().toLowerCase();render()};
@@ -1068,6 +1101,221 @@ async function startEpub(b,blob){
     }catch(e){console.warn('Sin cálculo de porcentaje',e)}
   });
   return eng;
+}
+
+/* ================================================================== HISTORIAS
+   Generador de plantillas: no usa IA ni internet, así que no tiene límites de uso.
+   Combina personajes, lugares, objetos y giros para armar una historia con inicio, nudo y final. */
+const NAMES_F=["Lucía","Valentina","Camila","Sofía","Renata","Marisol","Ximena","Isabel","Paloma","Daniela"];
+const NAMES_M=["Mateo","Diego","Andrés","Emiliano","Julián","Tomás","Rodrigo","Iker","Samuel","Bruno"];
+const TIEMPOS=["una noche de tormenta","un martes cualquiera","al caer la tarde","en pleno invierno","justo antes del amanecer","durante la fiesta del pueblo","una mañana de niebla","un domingo sin sol"];
+const BASE_W=["encontrar a su hermano perdido","descubrir quién había escrito aquella carta sin firma","recuperar lo que le habían quitado","salvar a su pueblo de un invierno sin fin","cumplir una promesa hecha hace años","volver a casa","demostrar que tenía razón desde el principio","aprender el secreto de su familia"];
+const GENRES=[["fantasia","Fantasía"],["misterio","Misterio"],["scifi","Ciencia ficción"],["aventura","Aventura"],["terror","Terror suave"],["romance","Romance"],["humor","Humor"]];
+const TITULOS=["{P} y el secreto de {L}","El misterio de {L}","Lo que {P} encontró en {L}","Cuando {P} llegó a {L}"];
+const GEN={
+ fantasia:{
+  lugar:["el bosque de los susurros","una torre sin puertas","la ciudad flotante de Alvarel","las montañas del Eco","un reino bajo el lago","el mercado de las mil lámparas"],
+  lugar2:["el puente de las nieblas","la cueva de los espejos","el valle de las campanas","los jardines de cristal"],
+  objeto:["una llave de cristal que latía como un corazón","un mapa que cambiaba cuando nadie lo miraba","una espada sin filo que brillaba con la luna","un libro de hechizos con las páginas en blanco","un anillo que susurraba nombres olvidados"],
+  villano:["una bruja que robaba los sueños","un dragón hecho de ceniza","un rey sin sombra","una sombra con hambre de recuerdos","un caballero de hielo"],
+  aliado:[{r:"un zorro parlante",n:"Tobi"},{r:"una anciana cartógrafa",n:"Maribel"},{r:"un joven aprendiz de mago",n:"Eldrin"},{r:"una niña con alas de papel",n:"Pía"}],
+  atm:["El aire olía a magia antigua y a pan recién horneado.","Las estrellas parecían más cercanas que nunca, como si escucharan.","Un viento tibio movía las hojas con un murmullo casi humano.","Cada piedra del camino parecía recordar a alguien."],
+  tit:["La última hechicera de Alvarel","El reino bajo el lago"]},
+ misterio:{
+  lugar:["una mansión cerrada desde hace veinte años","el hotel Aurora","un pueblo sin calendarios","la biblioteca municipal","un tren detenido en medio de la nada"],
+  lugar2:["el sótano de la casa","la sala de archivos","el andén número cuatro","el cuarto sin ventanas"],
+  objeto:["una carta sin remitente","un reloj detenido a las 3:17","una fotografía con una cara tachada","una llave que no abría ninguna puerta","un cuaderno lleno de nombres tachados"],
+  villano:["un sospechoso que siempre tenía coartada","alguien que conocía todos los secretos del lugar","una voz anónima al otro lado del teléfono","un vecino demasiado amable"],
+  aliado:[{r:"un inspector jubilado",n:"Ramiro"},{r:"una periodista curiosa",n:"Clara"},{r:"un niño que lo veía todo",n:"Nico"},{r:"una bibliotecaria de memoria perfecta",n:"Elvira"}],
+  atm:["La lluvia golpeaba los cristales como si quisiera entrar.","Todo estaba demasiado limpio, y eso era lo más raro.","Un reloj en algún lugar marcaba una hora que no coincidía con ninguna otra.","Los pasos resonaban de más en el pasillo vacío."],
+  tit:["Las tres de la madrugada","El caso del reloj detenido"]},
+ scifi:{
+  lugar:["una estación espacial a la deriva","Marte Norte, la colonia más fría","una nave dormida a medio camino","la ciudad submarina de Coral-9","un planeta con dos soles"],
+  lugar2:["el anillo exterior","la sala de máquinas","el hangar sellado","los túneles de refrigeración"],
+  objeto:["un módulo de memoria que aún respondía","un mapa estelar con una ruta que no existe","una semilla que crecía sin agua","un traductor que hablaba solo","una baliza que pedía ayuda desde hace cien años"],
+  villano:["una inteligencia artificial demasiado cuidadosa","una corporación que lo vigilaba todo","un eco de la nave que se negaba a apagarse","un capitán que ya no recordaba su nombre"],
+  aliado:[{r:"un robot de mantenimiento",n:"Unidad 7"},{r:"una ingeniera insomne",n:"Sol"},{r:"un piloto con un brazo mecánico",n:"Kael"},{r:"una médica holográfica",n:"Dra. Lume"}],
+  atm:["Las luces de emergencia teñían el pasillo de rojo.","El silencio del espacio pesaba más que cualquier ruido.","Los motores zumbaban con un ritmo casi tranquilizador.","En la ventana, la galaxia giraba despacio, indiferente."],
+  tit:["Señal desde Coral-9","La última baliza"]},
+ aventura:{
+  lugar:["la selva de las orquídeas negras","un desierto con un mar enterrado","las ruinas de Qori-Atl","una isla que no aparecía en los mapas","la cordillera de los Cóndores"],
+  lugar2:["el río de los caimanes","el templo hundido","el paso entre las dos rocas","la cueva del eco"],
+  objeto:["un mapa rasgado en tres partes","una brújula que apuntaba a otra cosa","una moneda de oro de un reino olvidado","un diario de explorador sin final","un cofre que nadie lograba abrir"],
+  villano:["una banda de saqueadores sin escrúpulos","un cazatesoros rival","la propia selva, que no perdonaba errores","un coronel obsesionado con la leyenda"],
+  aliado:[{r:"una guía local de risa fácil",n:"Inti"},{r:"un mono ladrón de sombreros",n:"Coco"},{r:"un piloto de avioneta temerario",n:"Beto"},{r:"una arqueóloga con muy mal genio",n:"Dora"}],
+  atm:["El sol caía a plomo y el sudor les empapaba la espalda.","A lo lejos rugió algo que nadie quiso identificar.","El mapa temblaba un poco entre sus manos, pero el rumbo era claro.","El olor a tierra mojada anunciaba tormenta."],
+  tit:["El mapa en tres partes","Rumbo a Qori-Atl"]},
+ terror:{
+  lugar:["una casa que crujía sin viento","el viejo orfanato","un pueblo donde todos dormían de día","el cementerio del cerro","un hotel cerrado desde el invierno"],
+  lugar2:["el desván","el pasillo largo","el sótano","el patio de atrás"],
+  objeto:["una muñeca que siempre cambiaba de lugar","un espejo cubierto con una sábana","una cinta de audio con una voz conocida","una vela que nunca se consumía","un retrato donde alguien había girado la cabeza"],
+  villano:["una presencia que repetía su nombre","una figura alta que solo se veía por el rabillo del ojo","el eco de alguien que ya no estaba","algo que vivía en el último piso"],
+  aliado:[{r:"un gato que nunca se asustaba",n:"Mochi"},{r:"un sereno de ojos cansados",n:"Don Aurelio"},{r:"una vecina que sabía rezar de memoria",n:"Rosario"},{r:"un chico que lo grababa todo",n:"Teo"}],
+  atm:["Algo crujió arriba, justo cuando el silencio parecía total.","La luz parpadeó dos veces y luego se quedó quieta, esperando.","El frío entró sin que nadie abriera la puerta.","Las sombras parecían un poco más largas que hacía un minuto."],
+  tit:["Lo que repetía mi nombre","La casa que crujía"]},
+ romance:{
+  lugar:["una librería pequeña junto al mar","un café donde siempre llovía","el último vagón del tren de las seis","un pueblo en plenas fiestas de verano","la azotea de un edificio viejo"],
+  lugar2:["el muelle","la plaza del reloj","la terraza del café","el parque de los tilos"],
+  objeto:["una carta escrita hace diez años","un paraguas olvidado con unas iniciales","una cinta con una canción sin nombre","un libro subrayado a lápiz","una fotografía de dos desconocidos riendo"],
+  villano:["el miedo a volver a empezar","un malentendido que ya duraba demasiado","un viejo orgullo","un trabajo en otra ciudad que no admitía excusas"],
+  aliado:[{r:"una amiga que lo adivinaba todo",n:"Lola"},{r:"un librero de sonrisa cómplice",n:"Mateo"},{r:"una abuela que daba consejos peligrosos",n:"Abuela Pura"},{r:"un vecino con una guitarra",n:"Ismael"}],
+  atm:["El olor a café y a lluvia lo llenaba todo.","Había algo en la tarde que invitaba a decir la verdad.","Una canción lejana flotaba entre las mesas.","El corazón le latía más rápido de lo razonable."],
+  w:["decirle por fin lo que sentía a quien nunca se atrevió","volver a creer en el amor","perdonar y ser perdonad{o}"],
+  tit:["La carta de hace diez años","El último vagón"]},
+ humor:{
+  lugar:["una oficina con un solo enchufe","el supermercado de la esquina","una isla con wifi muy malo","un pueblo que prohibió los lunes","la peluquería de doña Remedios"],
+  lugar2:["el pasillo de las conservas","la sala de reuniones","el estacionamiento","la azotea con vista a nada"],
+  objeto:["una pizza con instrucciones misteriosas","un pato de goma con delirios de grandeza","un control remoto que cambiaba la realidad","una lista de la compra escrita en clave","un sombrero que opinaba de todo"],
+  villano:["el vecino del piso de arriba y su taladro","una gaviota con ansias de poder","el jefe de recursos humanos","un cobrador de impuestos implacable","una ardilla con muy mala actitud"],
+  aliado:[{r:"un loro que repetía chismes",n:"Paco"},{r:"una amiga con planes absurdos",n:"Chelo"},{r:"un primo que siempre llegaba tarde",n:"Fito"},{r:"un gato experto en excusas",n:"Sultán"}],
+  atm:["Nadie entendía cómo, pero todo estaba a punto de salir mal.","Sonó una alarma que nadie supo apagar.","Hubo un silencio incómodo seguido de otro aún más incómodo.","Alguien dejó caer algo que no se debía dejar caer."],
+  tit:["El pato que quería gobernar","Un lunes imposible"]}
+};
+const STAGE={
+ inicio:[
+  "{t}, {P} llegó a {L} sin avisar a nadie. Llevaba una mochila gastada y una sola idea fija: {W}.",
+  "{P} había pasado media vida mirando {L} desde lejos. {t} por fin se atrevió a cruzar, porque ya no soportaba seguir sin {W}.",
+  "En {L} todos conocían a {P} por una costumbre extraña: cada tarde se sentaba a mirar el horizonte, soñando con {W}.",
+  "No había nada especial en {P}, salvo su terquedad. Por eso, cuando {t} llegó a {L}, nadie se sorprendió de que no pensara rendirse hasta lograr {W}."],
+ detonante:[
+  "Todo cambió cuando {P} encontró {O}. Al principio pensó que era una casualidad, pero pronto entendió que aquello tenía que ver con lo que buscaba.",
+  "Esa misma noche alguien dejó {O} frente a su puerta, sin nota ni firma. {P} guardó el hallazgo con cuidado, sin saber que acababa de abrir una puerta de la que ya no podría volver.",
+  "Fue entonces cuando apareció {A1}. —No deberías estar aquí —dijo—, a menos que estés dispuest{o} a enfrentar a {V}.",
+  "Pasaron tres días antes de que {P} notara que {L} ya no era el mismo. Algo se había movido, y {O} parecía ser la clave."],
+ desarrollo:[
+  "{P} no estaba sol{o}: {A1} se había ofrecido a acompañar{lo}. Juntos recorrieron {L2}, donde cada paso parecía acercarlos más a lo que buscaban.",
+  "Pronto fue evidente que {V} se interponía en su camino. {P} sintió el peso de eso durante toda la noche, y aun así siguió adelante.",
+  "En {L2}, {P} descubrió una inscripción que hablaba de {O}. Entendió entonces que {V} llevaba más ventaja de la que había imaginado.",
+  "Hubo un momento en que {P} quiso rendirse. Estaba cansad{o}, tenía miedo, y {O} pesaba más que nunca. Pero {A} le recordó por qué habían empezado: {W}.",
+  "La noche cayó sobre {L2} y tuvieron que improvisar un refugio. Hablaron poco; {A} contó una historia antigua que {P} no supo si creer.",
+  "Las señales de {V} estaban por todas partes. {P} siguió el rastro hasta un descampado donde encontró algo que no esperaba: una pista nueva sobre {O}.",
+  "Por primera vez en mucho tiempo, {P} se permitió reír. {A} había contado un chiste malísimo y, durante un instante, el peso de querer {W} se hizo más ligero.",
+  "Para llegar a {L2} había que cruzar un tramo peligroso. {P} dudó, respiró hondo y dio el primer paso; {A} lo siguió sin decir una palabra."],
+ giro:[
+  "Entonces llegó la verdad: {A} había estado ocultando algo desde el principio. {O} no era un tesoro, sino una carga, y su dueño estaba destinado a elegir entre {W} y proteger a todos los demás.",
+  "Pero {V} no era tan simple como parecía: tenía raíces más profundas, y {P} comprendió que solo entendiéndolo podría seguir adelante.",
+  "Nada de aquello había sido casualidad. {P} comprendió que {L} {lo} había llamado a propósito: era la única persona capaz de usar {O}.",
+  "Lo que {P} creía haber perdido nunca se fue: estaba dentro de {O}, esperando el momento adecuado."],
+ climax:[
+  "La confrontación ocurrió al amanecer. {V} se puso frente a {P}, y por un instante todo el mundo guardó silencio. {P} respiró hondo, recordó por qué había empezado aquel viaje: {W}, y dio un paso al frente.",
+  "Con {O} en las manos, {P} hizo lo único que {V} no podía prever: dejó de huir. El suelo tembló, {A} gritó su nombre, y {L2} entero pareció contener el aliento.",
+  "Fue una lucha desigual, pero {P} tenía algo que {V} jamás entendería: gente que confiaba en {p}. Con la ayuda de {A}, encontró la forma de darle la vuelta a la situación."],
+ final:[
+  "Cuando todo terminó, {L} volvió a quedar en calma. {P} se sentó junto a {A} a ver salir el sol. No había conseguido exactamente lo que buscaba, pero sí algo mejor: el camino para {W} por fin estaba abierto.",
+  "Años después, la gente todavía contaba la historia de {P} y {O}. Algunos decían que era una exageración; otros juraban haber visto a {P} volver a {L2} cada primavera, sonriendo.",
+  "{P} guardó {O} en un lugar seguro y se prometió no olvidar lo aprendido. Afuera, {A} esperaba a {P} con una sonrisa y un nuevo plan. La historia no había terminado; solo había cambiado de capítulo."]
+};
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const fill=(t,c)=>{let r=t;for(let i=0;i<3;i++)r=r.replace(/\{(\w+)\}/g,(m,k)=>k in c?c[k]:m);return r};
+const polish=t=>t.replace(/\bde el\b/g,"del").replace(/\bDe el\b/g,"Del").replace(/\ba el\b/g,"al").replace(/\bA el\b/g,"Al")
+  .replace(/\s{2,}/g," ").replace(/\s+([.,;:!?])/g,"$1").replace(/(^|[.!?]\s+)([a-záéíóúñ])/g,(m,a,b)=>a+b.toUpperCase()).trim();
+function newCtx(gk,name,g){
+  const G=GEN[gk];g=g||pick(["f","m"]);
+  const ally=pick(G.aliado),ls=shuffle(G.lugar);
+  return {gk,g,P:(name||"").trim()||pick(g==="f"?NAMES_F:NAMES_M),p:g==="f"?"ella":"él",o:g==="f"?"a":"o",lo:g==="f"?"la":"lo",
+    L:ls[0],L2:G.lugar2?pick(G.lugar2):ls[1],O:pick(G.objeto),V:pick(G.villano),A:ally.n,
+    A1:ally.r+(ally.r.startsWith("una")?" llamada ":" llamado ")+ally.n,t:pick(TIEMPOS),W:pick(BASE_W.concat(G.w||[]))};
+}
+function stageText(st,key,withAt){
+  const G=GEN[st.ctx.gk];
+  return polish(fill((withAt&&Math.random()<.7?"{AT} ":"")+pick(STAGE[key]),{...st.ctx,AT:pick(G.atm)}));
+}
+function devText(st){
+  if(!st.dev){st.dev=shuffle(STAGE.desarrollo.map((_,i)=>i));st.di=0}
+  const G=GEN[st.ctx.gk],tpl=STAGE.desarrollo[st.dev[st.di++%st.dev.length]];
+  return polish(fill((Math.random()<.6?"{AT} ":"")+tpl,{...st.ctx,AT:pick(G.atm)}));
+}
+function endParts(st,parts){parts.push(stageText(st,"giro"),stageText(st,"climax",true),stageText(st,"final"));st.ended=true}
+function buildStory(o){
+  const st={ctx:newCtx(o.gk,o.name,o.g),opts:{...o},ended:false,di:0,created:Date.now()};
+  st.dev=shuffle(STAGE.desarrollo.map((_,i)=>i));
+  const parts=[stageText(st,"inicio"),stageText(st,"detonante")];
+  const n={comienzo:0,corta:1,media:3,larga:5}[o.len];
+  for(let i=0;i<(n==null?1:n);i++)parts.push(devText(st));
+  if(o.len!=="comienzo")endParts(st,parts);
+  st.title=polish(fill(pick(TITULOS.concat(GEN[o.gk].tit)),st.ctx));
+  st.text=parts.join("\n\n");return st;
+}
+
+const ST={view:"create",cur:null,opts:{gk:"fantasia",name:"",g:null,len:"media"}};
+const wc=t=>{t=(t||"").trim();return t?t.split(/\s+/).length:0};
+function stOpen(){$("#stories").hidden=false;document.documentElement.style.overflow="hidden";stRender()}
+function stClose(){stSync();$("#stories").hidden=true;document.documentElement.style.overflow=""}
+function stSync(){const t=$("#eText"),ti=$("#eTitle");if(ST.cur&&t&&ti){ST.cur.text=t.value;ST.cur.title=ti.value}}
+function bindSeg(id,fn){const root=$("#"+id);root.onclick=e=>{const b=e.target.closest("button");if(!b)return;fn(b.dataset.v);root.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)))}}
+const segHTML=(items,cur)=>items.map(([k,t])=>`<button data-v="${k}" aria-pressed="${cur===k}">${esc(t)}</button>`).join("");
+function stRender(){
+  $("#stTabs").innerHTML=segHTML([["create","Crear"],["mine","Mis historias"]],ST.view);
+  if(ST.view==="mine")renderMine();else if(ST.cur)renderEditor();else renderForm();
+}
+$("#stTabs").onclick=e=>{const b=e.target.closest("button");if(!b)return;stSync();ST.view=b.dataset.v;stRender()};
+$("#bStory").onclick=stOpen;$("#stBack").onclick=stClose;
+function renderForm(){
+  const o=ST.opts;
+  $("#stBody").innerHTML=`<div class="stcard">
+    <div><div class="l">Género</div><div class="stseg" id="gGen">${segHTML(GENRES,o.gk)}</div></div>
+    <div><label class="l" for="gName">Nombre del protagonista (opcional)</label><input type="text" id="gName" maxlength="30" value="${esc(o.name)}" placeholder="Si lo dejas vacío, elijo uno" autocomplete="off"></div>
+    <div><div class="l">El protagonista es</div><div class="stseg" id="gGnd">${segHTML([["f","Ella"],["m","Él"],["","Al azar"]],o.g||"")}</div></div>
+    <div><div class="l">Extensión</div><div class="stseg" id="gLen">${segHTML([["comienzo","Solo el comienzo"],["corta","Corta"],["media","Media"],["larga","Larga"]],o.len)}</div></div>
+    <div class="row"><button class="btn primary" id="gMake">Crear historia</button><button class="btn" id="gRand">Sorpréndeme</button><button class="btn" id="gBlank">Escribir desde cero</button></div>
+    <p class="hint">Las historias se arman con plantillas dentro de la app, sin internet y sin límite. Puedes crear todas las que quieras, editar el texto a tu gusto, seguirlas escena por escena y guardarlas.</p></div>`;
+  bindSeg("gGen",v=>o.gk=v);bindSeg("gGnd",v=>o.g=v||null);bindSeg("gLen",v=>o.len=v);
+  $("#gName").oninput=e=>{o.name=e.target.value};
+  $("#gMake").onclick=()=>{ST.cur=buildStory({...o});renderEditor()};
+  $("#gRand").onclick=()=>{ST.cur=buildStory({gk:pick(GENRES)[0],name:"",g:null,len:pick(["corta","media","larga"])});renderEditor()};
+  $("#gBlank").onclick=()=>{ST.cur={title:"",text:"",ended:true};renderEditor()};
+}
+function growText(){const t=$("#eText");if(!t)return;t.style.height="auto";t.style.height=Math.max(t.scrollHeight+6,Math.round(innerHeight*.5))+"px";const c=$("#eCount");if(c)c.textContent=wc(t.value)+" palabras"}
+function armed(btn,label,fn){
+  let on=false;const orig=btn.textContent;
+  btn.onclick=()=>{if(!on){on=true;btn.textContent=label;setTimeout(()=>{on=false;btn.textContent=orig},3500);return}on=false;btn.textContent=orig;fn()};
+}
+function renderEditor(){
+  const c=ST.cur,gen=!!c.ctx;
+  $("#stBody").innerHTML=`<div class="stcard">
+    <input type="text" id="eTitle" class="stTitle" maxlength="120" placeholder="Título de la historia" value="${esc(c.title||"")}">
+    <textarea id="eText" class="stText" placeholder="Escribe tu historia aquí">${esc(c.text||"")}</textarea>
+    <div class="stbar">
+      ${gen?`<button class="btn" id="eMore"${c.ended?" disabled":""}>Seguir</button><button class="btn" id="eEnd"${c.ended?" disabled":""}>Terminar</button>`:""}
+      ${gen&&c.opts?`<button class="btn" id="eAgain">Otra versión</button>`:""}
+      <span class="grow"></span><span class="hint" id="eCount"></span>
+      <button class="btn" id="eCopy">Copiar</button><button class="btn primary" id="eSave">Guardar</button><button class="btn" id="eNew">Nueva</button>
+    </div></div>`;
+  const t=$("#eText");t.oninput=growText;growText();
+  if($("#eMore"))$("#eMore").onclick=()=>{stSync();c.text=c.text.replace(/\s+$/,"")+"\n\n"+devText(c);t.value=c.text;growText();scrollTo(0,0);$("#stories").scrollTo({top:$("#stories").scrollHeight,behavior:"smooth"})};
+  if($("#eEnd"))$("#eEnd").onclick=()=>{stSync();const p=[];endParts(c,p);c.text=c.text.replace(/\s+$/,"")+"\n\n"+p.join("\n\n");t.value=c.text;growText();$("#eMore").disabled=true;$("#eEnd").disabled=true;$("#stories").scrollTo({top:$("#stories").scrollHeight,behavior:"smooth"})};
+  if($("#eAgain"))armed($("#eAgain"),"¿Reemplazar el texto?",()=>{const n=buildStory(c.opts);n.id=c.id;ST.cur=n;renderEditor()});
+  $("#eCopy").onclick=()=>{stSync();const txt=(c.title?c.title+"\n\n":"")+c.text;
+    const fb=()=>{t.focus();t.select();toast("Selecciona y copia el texto")};
+    try{navigator.clipboard.writeText(txt).then(()=>toast("Copiado"),fb)}catch(e){fb()}};
+  $("#eSave").onclick=async()=>{
+    stSync();
+    if(!c.text.trim()&&!c.title.trim()){toast("Escribe algo antes de guardar");return}
+    const rec={title:c.title.trim()||"Historia sin título",text:c.text,updated:Date.now(),created:c.created||Date.now(),
+      ctx:c.ctx||null,dev:c.dev||null,di:c.di||0,ended:!!c.ended,opts:c.opts||null};
+    if(c.id)rec.id=c.id;
+    try{rec.id=await store.put("stories",rec);c.id=rec.id;c.created=rec.created;toast("Historia guardada")}catch(e){toast("No se pudo guardar")}
+  };
+  const nb=$("#eNew");
+  armed(nb,"¿Descartar y empezar otra?",()=>{ST.cur=null;renderForm()});
+  const origClick=nb.onclick;
+  nb.onclick=()=>{stSync();if(c.id||!c.text.trim()){ST.cur=null;renderForm()}else origClick()};
+}
+async function renderMine(){
+  let list=[];try{list=await store.all("stories")}catch(e){}
+  list.sort((a,b)=>b.updated-a.updated);
+  const body=$("#stBody");
+  if(!list.length){body.innerHTML=`<div class="empty"><h2>Aún no guardas historias</h2><p>Crea una en la pestaña Crear y toca Guardar.</p></div>`;return}
+  body.innerHTML=`<div class="stlist">${list.map(s=>`<div class="stitem" data-id="${s.id}"><div class="stt">${esc(s.title)}</div>
+    <div class="hint">${new Date(s.updated).toLocaleDateString("es")} · ${wc(s.text)} palabras</div>
+    <div class="stp">${esc(s.text.slice(0,150))}${s.text.length>150?"…":""}</div>
+    <div class="row"><button class="btn sm" data-a="open">Abrir</button><button class="btn sm danger" data-a="del">Eliminar</button></div></div>`).join("")}</div>`;
+  body.querySelectorAll(".stitem").forEach(card=>{
+    const s=list.find(x=>x.id===+card.dataset.id);
+    card.querySelector('[data-a="open"]').onclick=()=>{ST.cur={...s};ST.view="create";stRender()};
+    armed(card.querySelector('[data-a="del"]'),"Toca otra vez para eliminar",async()=>{await store.del("stories",s.id);if(ST.cur&&ST.cur.id===s.id)ST.cur=null;renderMine()});
+  });
 }
 
 /* ------------------------------------------------------------------ arranque */

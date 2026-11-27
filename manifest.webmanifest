@@ -2,7 +2,7 @@
   "name": "Mi Biblioteca",
   "short_name": "Biblioteca",
   "lang": "es",
-  "description": "Biblioteca digital: lee PDF, EPUB y TXT con notas, marcadores, subrayados y estantería.",
+  "description": "Biblioteca digital: lee PDF, EPUB y TXT con notas, marcadores, subrayados, estantería y generador de historias.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
