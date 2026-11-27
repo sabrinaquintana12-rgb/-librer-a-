@@ -133,7 +133,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke
 @keyframes turn{from{opacity:.3}to{opacity:1}}
 .pg{position:relative;background:#fff;box-shadow:0 4px 18px rgba(0,0,0,.3);flex:none}
 .pg canvas{display:block}
-#reader[data-rt="dark"] .pg canvas{filter:invert(.9) hue-rotate(180deg)}
+#reader[data-rt="dark"] .pg{background:#150f22}
 #reader[data-rt="sepia"] .pg canvas{filter:sepia(.45)}
 .hl-layer,.textLayer{position:absolute;inset:0}
 .hl-layer{pointer-events:none}
@@ -219,6 +219,28 @@ body.dragging{-webkit-user-select:none;user-select:none;cursor:grabbing}
 .stt{font:600 18px var(--font-display);overflow-wrap:anywhere}
 .stp{color:var(--muted);font-size:14px;overflow-wrap:anywhere}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.stcard textarea.stIdea{width:100%;border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:10px;padding:10px 12px;font:inherit;resize:vertical;min-height:84px}
+.chkrow{display:flex;gap:8px;align-items:center;margin-top:8px;font-size:14px}
+.chkrow input{width:18px;height:18px;accent-color:var(--accent)}
+
+/* iconos (emoji) en la página, audio, almacenamiento */
+.mk-layer{position:absolute;inset:0;pointer-events:none;z-index:3}
+.mkb{position:absolute;pointer-events:auto;width:30px;height:30px;border-radius:50%;background:#fff;color:#000;box-shadow:0 2px 8px rgba(0,0,0,.4);display:grid;place-items:center;font-size:17px;line-height:1;cursor:pointer;border:0;padding:0}
+#reader[data-rt="dark"] .mkb{background:#3a2a5c}
+#pagemarks{position:absolute;top:calc(62px + env(safe-area-inset-top,0px));right:max(10px,env(safe-area-inset-right,0px));z-index:5;display:flex;flex-direction:column;gap:6px;pointer-events:none}
+#pagemarks .mkb{position:static}
+.emojis{display:flex;flex-wrap:wrap;gap:6px}
+.em{min-width:42px;height:42px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-size:21px;display:grid;place-items:center;padding:0 6px}
+.em[aria-pressed="true"]{border-color:var(--accent);outline:2px solid var(--accent)}
+#audio{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(66px + env(safe-area-inset-bottom,0px));z-index:13;background:#2a1d47;color:#fff;border-radius:999px;padding:5px 8px;display:flex;gap:4px;align-items:center;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+#audio button{color:#fff;min-width:40px;height:40px;border-radius:999px;padding:0 10px;font-size:14px;font-weight:600;display:grid;place-items:center}
+#audio button:active{background:rgba(255,255,255,.18)}
+#reader.listening #pill{bottom:calc(126px + env(safe-area-inset-bottom,0px))}
+#vmenu{max-height:calc(100% - 72px);overflow:auto}
+#vmenu select{width:100%;padding:8px;border-radius:9px;border:1px solid var(--rline);background:var(--rbg);color:var(--rfg);font:inherit}
+.stor-bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden}
+.stor-bar i{display:block;height:100%;background:var(--accent)}
+.stcard textarea.stBrief{width:100%;border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:10px;padding:10px 12px;font:inherit;min-height:84px;resize:vertical}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 
@@ -265,6 +287,7 @@ body.dragging{-webkit-user-select:none;user-select:none;cursor:grabbing}
     <div id="rtitle"></div>
     <button class="ibtn" id="rview" aria-label="Apariencia"><b>Aa</b></button>
     <button class="ibtn" id="rmark" aria-label="Marcador"></button>
+    <button class="ibtn" id="raudio" aria-label="Escuchar"></button>
     <button class="ibtn" id="rhl" aria-label="Subrayados e índice"><span id="rhlIco"></span><span class="badge" id="hlcount">0</span></button>
   </div>
   <div class="rbar" id="rbot">
@@ -272,6 +295,8 @@ body.dragging{-webkit-user-select:none;user-select:none;cursor:grabbing}
     <input type="range" id="slider" min="0" max="100" value="0" aria-label="Avance del libro">
     <span id="rpct">0 %</span>
   </div>
+  <div id="pagemarks"></div>
+  <div id="audio" hidden></div>
   <div id="pill" hidden></div>
   <div id="vmenu" hidden></div>
   <aside id="rpanel" aria-label="Subrayados e índice">
@@ -308,7 +333,8 @@ const ICON={
   trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
   check:'<path d="m5 12 5 5 9-10"/>',
   bookmark:'<path d="M6 4h12v17l-6-4-6 4z"/>',
-  pen:'<path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="m14 7 3 3"/>'
+  pen:'<path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="m14 7 3 3"/>',
+  speaker:'<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>'
 };
 const ico=(n)=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
 let toastT;
@@ -386,7 +412,7 @@ function renderChips(){
     chip('new','Sin empezar',n(b=>!b.progress),cur==='new')+
     chip('done','Terminados',n(b=>b.progress>=99.5),cur==='done')+
     shelves.map(s=>chip('shelf:'+s.id,s.name,n(b=>(b.shelves||[]).includes(s.id)),cur==='shelf:'+s.id)).join('')+
-    `<button class="chip ghost" data-chip="newshelf">+ Estantería</button>`;
+    `<button class="chip ghost" data-chip="newshelf">+ Estantería</button><button class="chip ghost" data-chip="storage">Almacenamiento</button>`;
 }
 /* estantería */
 function shelfMetrics(){
@@ -494,6 +520,34 @@ function detailSheet(id){
   });
 }
 
+/* almacenamiento: cuánto ocupa cada libro y cómo liberar espacio */
+async function storageSheet(){
+  let est={usage:0,quota:0},pers=null;
+  try{est=await navigator.storage.estimate()}catch(e){}
+  try{pers=await navigator.storage.persisted()}catch(e){}
+  for(const b of books){if(b.size==null){try{const f=await store.get('files',b.id);b.size=f?f.size:0;await saveBook(b)}catch(e){}}}
+  const fmt=n=>n>=1e9?(n/1e9).toFixed(2)+' GB':n>=1e6?(n/1e6).toFixed(1)+' MB':Math.max(1,Math.round(n/1e3))+' KB';
+  const list=books.slice().sort((a,b)=>(b.size||0)-(a.size||0));
+  openSheet(`<h3>Almacenamiento</h3>
+    <div><div class="stor-bar"><i style="width:${est.quota?Math.min(100,est.usage/est.quota*100):0}%"></i></div>
+    <div class="hint" style="margin-top:6px">${fmt(est.usage||0)} usados${est.quota?' de unos '+fmt(est.quota)+' disponibles para esta app':''}</div></div>
+    <div class="hint">Tus libros se guardan dentro de la app, en este dispositivo, gratis y sin límite de cantidad. El único límite es el espacio libre que tenga tu tablet o teléfono.</div>
+    <div class="row">${pers===false?'<button class="btn" id="sPers">Proteger mis datos</button><span class="hint">Evita que el navegador los borre solo.</span>':pers?'<span class="hint">Datos protegidos: el navegador no los borrará solo.</span>':''}</div>
+    <div style="display:grid;gap:8px">${list.length?list.map(b=>`<div class="opt" style="cursor:default"><span style="flex:1;min-width:0;overflow-wrap:anywhere">${esc(b.title)}<br><span class="hint">${fmt(b.size||0)}</span></span><button class="btn sm danger" data-del="${b.id}">Quitar</button></div>`).join(''):'<span class="hint">No hay libros guardados.</span>'}</div>
+    <div class="hint">“Quitar” borra el libro de este dispositivo junto con sus notas y subrayados.</div>
+    <div class="row"><span class="grow"></span><button class="btn" id="sClose">Cerrar</button></div>`,
+  root=>{
+    $('#sClose').onclick=closeSheet;
+    if($('#sPers'))$('#sPers').onclick=async()=>{let ok=false;try{ok=await navigator.storage.persist()}catch(e){}toast(ok?'Datos protegidos':'El navegador no lo permitió. Instala la app para mejorarlo');storageSheet()};
+    root.querySelectorAll('[data-del]').forEach(btn=>{
+      const id=+btn.dataset.del;
+      armed(btn,'¿Seguro?',async()=>{
+        await store.del('books',id);await store.del('files',id);await store.delHlOf(id);
+        books=books.filter(x=>x.id!==id);render();toast('Libro quitado');storageSheet();
+      });
+    });
+  });
+}
 /* ------------------------------------------------------------------ eventos de la biblioteca */
 $('#bAdd').innerHTML=ico('plus')+'<span>Agregar</span>';
 $('#bSearch').innerHTML=ico('search');$('#bStory').innerHTML=ico('pen');$('#stBack').innerHTML=ico('back');$('#bSort').innerHTML=ico('sort');
@@ -505,6 +559,7 @@ $('#fileIn').onchange=e=>{const f=[...e.target.files];e.target.value='';addFiles
 $('#chips').onclick=e=>{
   const c=e.target.closest('[data-chip]');if(!c)return;const k=c.dataset.chip;
   if(k==='newshelf'){shelfSheet(null);return}
+  if(k==='storage'){storageSheet();return}
   filter=k.startsWith('shelf:')?{type:'shelf',id:+k.slice(6)}:{type:k,id:null};render();
 };
 $('#shelfBar').onclick=async e=>{
@@ -678,7 +733,7 @@ async function importFile(f){
   }else if(ext==='txt'||ext==='md'){
     fmt='epub';needEpub();blob=await txtToEpub(await readText(f),title);
   }else throw new Error('Formato no soportado');
-  const rec={title,author,fmt,pages,cover,original:f.name,key:f.name+'|'+f.size,added:Date.now(),lastRead:0,progress:0,location:'',position:books.reduce((m,b)=>Math.max(m,b.position),0)+1,shelves:[]};
+  const rec={title,author,fmt,pages,cover,original:f.name,key:f.name+'|'+f.size,size:blob.size,added:Date.now(),lastRead:0,progress:0,location:'',position:books.reduce((m,b)=>Math.max(m,b.position),0)+1,shelves:[]};
   if(filter.type==='shelf')rec.shelves=[filter.id];
   rec.id=await store.put('books',rec);
   try{await store.put('files',blob,rec.id)}catch(e){await store.del('books',rec.id);throw new Error('No hay espacio para guardar este libro')}
@@ -693,6 +748,7 @@ async function addFiles(files){
     try{await importFile(f);ok++;render()}catch(e){errs.push(f.name+': '+e.message)}
   }
   render();
+  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
   toast(`${ok} agregado${ok===1?'':'s'}`+(dup?`, ${dup} ya existía${dup===1?'':'n'}`:'')+(errs.length?`. ${errs[0]}`:''));
 }
 let covTarget=null;
@@ -708,7 +764,7 @@ $('#covIn').onchange=async e=>{
 const R={open:false,book:null,kind:null,hls:[],marks:[],bri:parseInt(lsGet('bri','100'))||100,pending:null,eng:null,theme:lsGet('rt',matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'),
   barsT:null,pillBusy:false,lastSel:0,tab:'hl',prog:null,saveT:null};
 const rd=$('#reader');
-$('#rback').innerHTML=ico('back');$('#rmark').innerHTML=ico('bookmark');$('#rhlIco').innerHTML=ico('mark');$('#pclose').innerHTML=ico('close');
+$('#rback').innerHTML=ico('back');$('#rmark').innerHTML=ico('bookmark');$('#raudio').innerHTML=ico('speaker');$('#rhlIco').innerHTML=ico('mark');$('#pclose').innerHTML=ico('close');
 rd.dataset.rt=R.theme;
 
 function setBars(v,auto){
@@ -723,6 +779,7 @@ function reportProgress(pct,loc,label){
   $('#rpct').textContent=Math.round(pct)+' %';$('#rlabel').textContent=label||'';
   b.progress=pct;b.location=String(loc);b.lastRead=Date.now();R.prog=true;
   clearTimeout(R.saveT);R.saveT=setTimeout(flushProgress,800);refreshMark();
+  if(TTS.on&&!R.ttsBusy&&R.open&&String(loc)!==R.ttsLoc){clearTimeout(R.ttsT);R.ttsT=setTimeout(()=>{if(TTS.on&&!R.ttsBusy&&R.open)listenPage(3)},600)}
 }
 function flushProgress(){clearTimeout(R.saveT);if(R.prog&&R.book){R.prog=false;saveBook(R.book).catch(()=>{})}}
 addEventListener('pagehide',flushProgress);
@@ -748,7 +805,7 @@ async function openReader(id){
   }catch(e){console.error(e);$('#rmsg').hidden=false;$('#rmsg').textContent='No se pudo abrir el libro. '+(e&&e.message||e)}
 }
 function closeReader(){
-  if(!R.open)return;flushProgress();
+  if(!R.open)return;ttsStop();flushProgress();
   try{R.eng&&R.eng.destroy&&R.eng.destroy()}catch(e){}
   R.open=false;R.eng=null;R.book=null;rd.hidden=true;document.documentElement.style.overflow='';
   $('#stage').innerHTML='';$('#epubInner').innerHTML='';hidePill();$('#vmenu').hidden=true;
@@ -767,7 +824,9 @@ function buildViewMenu(){
   if(R.kind==='pdf')h+=`<div><div class="l">Zoom</div><div class="seg"><button data-z="out">−</button><button data-z="fit">Ajustar</button><button data-z="in">+</button></div></div>
     <div><div class="l">Páginas por vista</div>${seg([['auto','Auto'],['one','1'],['two','2']],R.eng?R.eng.spreadMode():'auto')}</div>`;
   else h+=`<div><div class="l">Tamaño de letra</div><div class="seg"><button data-f="-">A−</button><button data-f="+">A+</button></div></div>`;
+  h+=audioMenuHTML();
   m.innerHTML=h;
+  bindAudioMenu(m);
   const bs=$('#briR');bs.oninput=()=>{R.bri=+bs.value;lsSet('bri',String(R.bri));applyBri()};
   m.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{
     const k=b.dataset.k;
@@ -776,6 +835,117 @@ function buildViewMenu(){
     buildViewMenu()});
   m.querySelectorAll('[data-z]').forEach(b=>b.onclick=()=>R.eng.zoom(b.dataset.z));
   m.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>R.eng.font(b.dataset.f));
+}
+
+/* audio: lectura en voz alta con las voces del dispositivo (gratis; sin internet si la voz es local) */
+const TTS={on:false,paused:false,chunks:[],i:0,tok:0,cur:null,onFinish:null,rate:parseFloat(lsGet('ttsRate','1'))||1};
+const RATES=[0.8,1,1.2,1.5,1.8];
+const ttsOK=()=>'speechSynthesis' in window&&'SpeechSynthesisUtterance' in window;
+function ttsChunks(text){
+  const sents=String(text||'').replace(/\s+/g,' ').trim().match(/[^.!?…;:]+[.!?…;:]*\s*/g)||[];
+  const out=[];let cur='';
+  for(let s of sents){
+    while(s.length>230){const cut=s.lastIndexOf(' ',230),k=cut>60?cut:230;out.push((cur+s.slice(0,k)).trim());cur='';s=s.slice(k)}
+    if((cur+s).length>230){if(cur.trim())out.push(cur.trim());cur=s}else cur+=s;
+  }
+  if(cur.trim())out.push(cur.trim());
+  return out.filter(x=>/\S/.test(x));
+}
+function ttsVoices(){try{const v=speechSynthesis.getVoices(),es=v.filter(x=>/^es/i.test(x.lang));return es.length?es:v}catch(e){return []}}
+function ttsVoice(){
+  try{const n=lsGet('ttsVoice',''),all=speechSynthesis.getVoices();
+    return all.find(v=>v.name===n)||all.find(v=>/^es[-_]MX/i.test(v.lang))||all.find(v=>/^es/i.test(v.lang))||null}catch(e){return null}
+}
+function ttsRun(tok){
+  if(!TTS.on||TTS.paused||tok!==TTS.tok)return;
+  if(TTS.i>=TTS.chunks.length){const f=TTS.onFinish;if(f)f();else ttsStop();return}
+  const u=new SpeechSynthesisUtterance(TTS.chunks[TTS.i]);
+  const v=ttsVoice();if(v){u.voice=v;u.lang=v.lang}else u.lang='es-MX';
+  u.rate=TTS.rate;TTS.cur=u;
+  u.onend=()=>{if(tok!==TTS.tok)return;TTS.i++;ttsRun(tok)};
+  u.onerror=e=>{if(tok!==TTS.tok)return;if(e.error==='interrupted'||e.error==='canceled')return;TTS.i++;ttsRun(tok)};
+  speechSynthesis.speak(u);
+}
+const ttsRestart=()=>{const tok=++TTS.tok;try{speechSynthesis.cancel()}catch(e){}setTimeout(()=>ttsRun(tok),80)};
+function ttsPlay(chunks,onFinish){
+  try{speechSynthesis.cancel()}catch(e){}
+  TTS.on=true;TTS.paused=false;TTS.chunks=chunks;TTS.i=0;TTS.onFinish=onFinish||null;
+  const tok=++TTS.tok;setTimeout(()=>ttsRun(tok),80);ttsUI();
+}
+function ttsPause(){TTS.paused=true;TTS.tok++;try{speechSynthesis.cancel()}catch(e){}ttsUI()}
+function ttsResume(){if(!TTS.on)return;TTS.paused=false;const tok=++TTS.tok;setTimeout(()=>ttsRun(tok),80);ttsUI()}
+function ttsStop(){TTS.on=false;TTS.paused=false;TTS.tok++;try{if(ttsOK())speechSynthesis.cancel()}catch(e){}ttsUI()}
+function ttsSetRate(r){TTS.rate=r;lsSet('ttsRate',String(r));if(TTS.on&&!TTS.paused)ttsRestart();ttsUI()}
+function ttsUI(){
+  const a=$('#audio'),show=TTS.on&&!$('#reader').hidden;
+  a.hidden=!show;$('#reader').classList.toggle('listening',show);
+  if(show){
+    a.innerHTML='';
+    const mk=(t,fn,label)=>{const b=el('button',null,t);b.setAttribute('aria-label',label);b.onclick=fn;a.append(b)};
+    mk(TTS.paused?'▶':'❚❚',()=>TTS.paused?ttsResume():ttsPause(),TTS.paused?'Continuar':'Pausar');
+    mk(TTS.rate+'×',()=>ttsSetRate(RATES[(Math.max(0,RATES.indexOf(TTS.rate))+1)%RATES.length]),'Velocidad');
+    mk('■',ttsStop,'Detener');
+  }
+  const sb=$('#eListen');if(sb)sb.textContent=TTS.on&&!$('#stories').hidden?(TTS.paused?'Continuar':'Detener audio'):'Escuchar';
+}
+async function listenPage(retries){
+  if(!R.open||!R.eng)return;
+  let text='';try{text=await R.eng.pageText()}catch(e){}
+  const ch=ttsChunks(text);
+  R.ttsLoc=String(R.book&&R.book.location);
+  if(!ch.length){
+    if(retries>0){R.ttsBusy=true;let moved=false;try{moved=await R.eng.nextAsync()}catch(e){}R.ttsBusy=false;if(moved)return listenPage(retries-1)}
+    ttsStop();toast('No encontré texto para leer aquí');return;
+  }
+  ttsPlay(ch,async()=>{
+    if(!R.open||!TTS.on)return;
+    R.ttsBusy=true;let moved=false;
+    try{moved=await R.eng.nextAsync()}catch(e){}
+    R.ttsBusy=false;
+    if(!moved){ttsStop();toast('Llegaste al final del libro');return}
+    await listenPage(3);
+  });
+}
+function readerListen(){
+  if(!ttsOK()){toast('Tu navegador no tiene lectura en voz alta');return}
+  if(TTS.on&&!TTS.paused){ttsPause();return}
+  if(TTS.on&&TTS.paused){ttsResume();return}
+  listenPage(3);
+}
+$('#raudio').onclick=readerListen;
+function audioMenuHTML(){
+  if(!ttsOK())return `<div><div class="l">Audio</div><div class="hint2">Tu navegador no tiene lectura en voz alta.</div></div>`;
+  const vs=ttsVoices(),cur=lsGet('ttsVoice','');
+  return `<div><div class="l">Audio</div><div class="seg"><button data-tts="play">${TTS.on?(TTS.paused?'Continuar':'Pausar'):'Escuchar'}</button><button data-tts="stop">Detener</button></div></div>
+   <div><div class="l">Velocidad de la voz</div><div class="seg">${RATES.map(r=>`<button data-r="${r}" aria-pressed="${TTS.rate===r}">${r}×</button>`).join('')}</div></div>
+   ${vs.length?`<div><div class="l">Voz</div><select id="vcSel">${vs.map(v=>`<option value="${esc(v.name)}"${v.name===cur?' selected':''}>${esc(v.name)} (${esc(v.lang)})</option>`).join('')}</select></div>`:''}`;
+}
+function bindAudioMenu(m){
+  m.querySelectorAll('[data-tts]').forEach(b=>b.onclick=()=>{if(b.dataset.tts==='stop')ttsStop();else readerListen();$('#vmenu').hidden=true});
+  m.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{ttsSetRate(parseFloat(b.dataset.r));m.querySelectorAll('[data-r]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))});
+  const sel=$('#vcSel');if(sel)sel.onchange=()=>{lsSet('ttsVoice',sel.value);if(TTS.on&&!TTS.paused)ttsRestart()};
+}
+
+/* iconos (emoji) que se ven en la página donde marcaste o escribiste una nota */
+const DEF_EMOJI=h=>h.type==='bookmark'?'🔖':'📝';
+const hasBadge=h=>h.emoji!=='none'&&(h.type==='bookmark'||!!h.note||!!h.emoji);
+const badgeEmoji=h=>(h.emoji&&h.emoji!=='none')?h.emoji:DEF_EMOJI(h);
+function mkBtn(item,rect,sc,k,flow){
+  const b=el('button','mkb',badgeEmoji(item));b.type='button';b.setAttribute('aria-label',item.type==='bookmark'?'Ver marcador':'Ver nota');
+  if(!flow){
+    if(rect){b.style.left=Math.max(2,rect.x*sc-32)+'px';b.style.top=Math.max(2,rect.y*sc-8)+'px'}
+    else{b.style.right='8px';b.style.top=(8+k*36)+'px'}
+  }
+  b.onclick=e=>{e.stopPropagation();noteSheet(item)};
+  return b;
+}
+const cfiStart=c=>{const m=/^epubcfi\((.*?),(.*?),(.*?)\)$/.exec(c||'');return m?`epubcfi(${m[1]}${m[2]})`:c};
+function cfiOn(c,loc){
+  const a=cfiStart(c);
+  try{
+    if(window.ePub&&window.ePub.CFI){const E=new window.ePub.CFI();return E.compare(loc.start.cfi,a)<=0&&E.compare(a,loc.end.cfi)<=0}
+  }catch(e){}
+  return a===loc.start.cfi;
 }
 
 /* brillo, marcadores y notas */
@@ -804,16 +974,25 @@ $('#rmark').onclick=async()=>{
   if(m){await delMark(m);toast('Marcador quitado')}else{await ensureMark();toast('Marcador agregado')}
   setBars(true);
 };
+const EMOJIS=['📝','🔖','⭐','❤️','❓','❗','💡','📌','🔥','✅','😂','😢','🤔','📖','🎯','⚠️'];
 function noteSheet(item){
   const isMark=item.type==='bookmark';
-  openSheet(`<h3>${isMark?'Nota del marcador':'Nota'}</h3>
+  let em=item.emoji||'';
+  const shown=hasBadge(item)?badgeEmoji(item):'';
+  openSheet(`<h3>${isMark?'Marcador':'Nota'}</h3>
     ${item.text?`<div class="quote" style="border-left-color:${isMark?'var(--accent)':(COLORS[item.color]||COLORS.yellow)}">${esc(String(item.text).slice(0,400))}</div>`:''}
-    <div><label class="l" for="noteTx">Escribe tu nota</label><textarea id="noteTx" rows="6" maxlength="4000" placeholder="Tus ideas, dudas o resumen">${esc(item.note||'')}</textarea></div>
+    <div><label class="l" for="noteTx">Escribe tu nota</label><textarea id="noteTx" rows="5" maxlength="4000" placeholder="Tus ideas, dudas o resumen">${esc(item.note||'')}</textarea></div>
+    <div><div class="l">Ícono que se ve en la página</div>
+      <div class="emojis" id="emRow">${EMOJIS.map(e=>`<button type="button" class="em" data-e="${e}" aria-pressed="${shown===e}">${e}</button>`).join('')}<button type="button" class="em" data-e="none" aria-pressed="${em==='none'}" style="font-size:13px">Ninguno</button></div>
+      <input type="text" id="emCustom" maxlength="8" placeholder="O escribe tu propio emoji" style="margin-top:8px"></div>
     <div class="row">${item.note?'<button class="btn danger" id="nDel">Borrar nota</button>':''}<span class="grow"></span><button class="btn" id="nX">Cancelar</button><button class="btn primary" id="nOk">Guardar</button></div>`,
   root=>{
+    const press=b=>root.querySelectorAll('.em').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+    root.querySelectorAll('.em').forEach(b=>b.onclick=()=>{em=b.dataset.e;$('#emCustom').value='';press(b)});
+    $('#emCustom').oninput=e=>{const v=e.target.value.trim();if(v){em=v;press(null)}};
     $('#nX').onclick=closeSheet;
     if($('#nDel'))$('#nDel').onclick=async()=>{item.note='';await store.put('highlights',item);closeSheet();renderHl()};
-    $('#nOk').onclick=async()=>{item.note=$('#noteTx').value.trim();await store.put('highlights',item);closeSheet();renderHl();toast(item.note?'Nota guardada':'Nota vacía')};
+    $('#nOk').onclick=async()=>{item.note=$('#noteTx').value.trim();item.emoji=em;await store.put('highlights',item);closeSheet();renderHl();toast(item.note?'Nota guardada':'Guardado')};
     setTimeout(()=>{const t=$('#noteTx');t&&t.focus()},60);
   });
 }
@@ -824,7 +1003,7 @@ $('#pclose').onclick=()=>{$('#rpanel').classList.remove('open');setBars(true)};
 function actBtn(t,fn){const b=el('b',null,t);b.style.cssText='cursor:pointer;font-weight:500;padding:4px 6px;margin:-4px -6px';b.onclick=ev=>{ev.stopPropagation();fn()};return b}
 function itemCard(h,kind){
   const d=el('div','hi');d.style.borderColor=kind==='mark'?'var(--racc)':(COLORS[h.color]||COLORS.yellow);
-  d.append(el('div',null,kind==='mark'?('Marcador · '+(h.text||'')):h.text));
+  d.append(el('div',null,(hasBadge(h)?badgeEmoji(h)+' ':'')+(kind==='mark'?('Marcador · '+(h.text||'')):h.text)));
   if(h.note)d.append(el('div','note',h.note));
   const s=el('small');s.append(el('span',null,R.eng?R.eng.label(h):''));
   const acts=el('span');acts.style.cssText='display:flex;gap:16px';
@@ -858,13 +1037,14 @@ function renderHl(){
   const n=R.hls.length+R.marks.length;
   $('#hlcount').textContent=n;$('#hlcount').hidden=!n;
   if($('#rpanel').classList.contains('open'))buildPanel();
+  if(R.eng&&R.eng.badges)R.eng.badges();
 }
 function exportHl(){
   const b=R.book;let md='# '+b.title+(b.author?' — '+b.author:'')+'\n\n';
   if(b.notes)md+=b.notes+'\n\n';
   const lab=h=>R.eng?R.eng.label(h):'';
   if(R.hls.length)md+='## Subrayados\n\n';
-  for(const h of R.hls)md+='> '+h.text.replace(/\n/g,' ')+'\n\n'+(lab(h)?'*'+lab(h)+'*\n\n':'')+(h.note?'**Nota:** '+h.note+'\n\n':'');
+  for(const h of R.hls)md+='> '+h.text.replace(/\n/g,' ')+'\n\n'+(lab(h)?'*'+lab(h)+'*\n\n':'')+(h.note?'**Nota'+(hasBadge(h)?' '+badgeEmoji(h):'')+':** '+h.note+'\n\n':'');
   if(R.marks.length)md+='## Marcadores\n\n';
   for(const m of R.marks)md+='- '+(lab(m)||m.text)+(m.note?': '+m.note:'')+'\n';
   const fallback=()=>{let t=$('#expbox');if(!t){t=el('textarea');t.id='expbox';t.readOnly=true;$('#pbody').append(t)}t.value=md;t.focus();t.select();toast('Selecciona y copia el texto')};
@@ -930,6 +1110,52 @@ function tapZone(x){ // fracción horizontal de la pantalla
 }
 
 /* ------------------------------------------------------------------ PDF */
+/* modo oscuro del PDF: invierte solo texto y fondo; las imágenes conservan sus colores */
+function darkenCanvas(cv,rects,dpr){
+  const ctx=cv.getContext('2d'),W=cv.width,H=cv.height,keep=[];
+  for(const r of rects){
+    const x=Math.max(0,Math.floor(r.x*dpr)),y=Math.max(0,Math.floor(r.y*dpr));
+    const w=Math.min(W-x,Math.ceil(r.w*dpr)),h=Math.min(H-y,Math.ceil(r.h*dpr));
+    if(w>8&&h>8)keep.push([ctx.getImageData(x,y,w,h),x,y]);
+  }
+  const img=ctx.getImageData(0,0,W,H),d=img.data,BG=[21,15,34],FG=[226,220,242];
+  for(let i=0;i<d.length;i+=4){
+    const r=d[i],g=d[i+1],b=d[i+2];
+    const mx=r>g?(r>b?r:b):(g>b?g:b),mn=r<g?(r<b?r:b):(g<b?g:b);
+    if(mx-mn<=24){
+      const t=(r+g+b)/765;
+      d[i]=FG[0]+(BG[0]-FG[0])*t;d[i+1]=FG[1]+(BG[1]-FG[1])*t;d[i+2]=FG[2]+(BG[2]-FG[2])*t;
+    }else{
+      const L=(mx+mn)/2;
+      if(L>170){d[i]=r*.6;d[i+1]=g*.6;d[i+2]=b*.6}
+      else if(L<100){d[i]=r+(255-r)*.6;d[i+1]=g+(255-g)*.6;d[i+2]=b+(255-b)*.6}
+    }
+  }
+  ctx.putImageData(img,0,0);
+  for(const [im,x,y] of keep)ctx.putImageData(im,x,y);
+}
+async function imageRects(page,vp,lib){
+  const ops=await page.getOperatorList(),O=lib.OPS,rects=[];
+  const mul=(a,b)=>[a[0]*b[0]+a[1]*b[2],a[0]*b[1]+a[1]*b[3],a[2]*b[0]+a[3]*b[2],a[2]*b[1]+a[3]*b[3],a[4]*b[0]+a[5]*b[2]+b[4],a[4]*b[1]+a[5]*b[3]+b[5]];
+  const IMG=new Set([O.paintImageXObject,O.paintInlineImageXObject,O.paintJpegXObject,O.paintImageXObjectRepeat].filter(x=>x!=null));
+  let ctm=[1,0,0,1,0,0];const stack=[];
+  for(let i=0;i<ops.fnArray.length;i++){
+    const fn=ops.fnArray[i],a=ops.argsArray[i];
+    if(fn===O.save)stack.push(ctm);
+    else if(fn===O.restore){if(stack.length)ctm=stack.pop()}
+    else if(fn===O.transform)ctm=mul(a,ctm);
+    else if(fn===O.paintFormXObjectBegin){stack.push(ctm);if(a&&a[0])ctm=mul(a[0],ctm)}
+    else if(fn===O.paintFormXObjectEnd){if(stack.length)ctm=stack.pop()}
+    else if(IMG.has(fn)){
+      const m=mul(ctm,vp.transform);
+      const xs=[],ys=[];
+      for(const [px,py] of [[0,0],[1,0],[0,1],[1,1]]){xs.push(m[0]*px+m[2]*py+m[4]);ys.push(m[1]*px+m[3]*py+m[5])}
+      const x=Math.min(...xs),y=Math.min(...ys);
+      rects.push({x,y,w:Math.max(...xs)-x,h:Math.max(...ys)-y});
+    }
+  }
+  return rects;
+}
 function mergeRects(rs){
   rs=rs.slice().sort((a,b)=>a.y-b.y||a.x-b.x);const out=[];
   for(const r of rs){
@@ -954,7 +1180,10 @@ async function startPdf(b,blob){
     cv.style.width=vp.width+'px';cv.style.height=vp.height+'px';w.append(cv);
     const hl=el('div','hl-layer');w.append(hl);const tl=el('div','textLayer');tl.style.setProperty('--scale-factor',sc);w.append(tl);
     w._hl=hl;drawHl(num,hl,sc);
+    const mk=el('div','mk-layer');w.append(mk);w._mk=mk;drawMk(num,mk,sc);
     await p.render({canvasContext:cv.getContext('2d'),viewport:vp,transform:[dpr,0,0,dpr,0,0]}).promise;
+    if(my!==token)return;
+    if(R.theme==='dark'){try{darkenCanvas(cv,await imageRects(p,vp,lib),dpr)}catch(e){console.warn(e)}}
     if(my!==token)return;
     const tc=await p.getTextContent();if(my!==token)return;
     try{await lib.renderTextLayer({textContentSource:tc,textContent:tc,container:tl,viewport:vp}).promise}catch(e){console.warn(e)}
@@ -963,6 +1192,11 @@ async function startPdf(b,blob){
     layer.innerHTML='';
     for(const h of R.hls)if(h.page===num)for(const r of h.rects){
       const d=el('div');d.style.cssText=`left:${r.x*sc}px;top:${r.y*sc}px;width:${r.w*sc}px;height:${r.h*sc}px;background:${COLORS[h.color]||COLORS.yellow}`;layer.append(d)}
+  }
+  function drawMk(num,layer,sc){
+    layer.innerHTML='';let k=0;
+    for(const m of R.marks)if(m.page===num&&!m.cfi)layer.append(mkBtn(m,null,sc,k++));
+    for(const h of R.hls)if(h.page===num&&hasBadge(h)&&h.rects&&h.rects[0])layer.append(mkBtn(h,h.rects[0],sc,0));
   }
   async function show(n,anim=true){
     n=Math.max(1,Math.min(total,n|0));const sp=useSpread();if(sp&&n>1&&n%2===1)n-=1;page=n;
@@ -1007,10 +1241,21 @@ async function startPdf(b,blob){
     prev(){if(page===1)return;show(useSpread()?(page<=2?1:page-2):page-1)},
     onResize(){show(page,false)},
     here(){return {page,label:'Pág. '+page}},
+    async pageText(){
+      const out=[];
+      for(const [num] of wraps){
+        const p=await pdf.getPage(num),tc=await p.getTextContent();
+        out.push(tc.items.map(i=>i.str+(i.hasEOL?'\n':' ')).join('').replace(/-\n/g,'').replace(/\s*\n\s*/g,' ').replace(/\s{2,}/g,' ').trim());
+      }
+      return out.join(' ');
+    },
+    async nextAsync(){if(page+step()<=total){await show(page+step());return true}return false},
+    onTheme(){show(page,false)},
     spreadMode:()=>mode,
     setSpread(m){mode=m;lsSet('spreadMode',m);show(page)},
     zoom(a){if(a==='fit')manual=null;else manual=a==='in'?(manual||curScale)*1.25:Math.max(.3,(manual||curScale)/1.25);show(page,false)},
-    redraw(){for(const [num,w] of wraps)w._hl&&drawHl(num,w._hl,curScale)},
+    redraw(){for(const [num,w] of wraps){w._hl&&drawHl(num,w._hl,curScale);w._mk&&drawMk(num,w._mk,curScale)}},
+    badges(){this.redraw()},
     addHl(){this.redraw()},refreshHl(){this.redraw()},removeHl(){this.redraw()},
     label:h=>'Pág. '+h.page,
     goHl(h){show(h.page)},
@@ -1038,7 +1283,7 @@ async function startEpub(b,blob){
   const ep=ePub(await blob.arrayBuffer());
   const host=$('#epubHost');host.hidden=false;
   const rend=ep.renderTo('epubInner',{width:'100%',height:'100%',flow:'paginated',spread:'auto',minSpreadWidth:900});
-  let fs=parseInt(lsGet('fs','110'))||110,locReady=false,curCfi=b.location||null,pctNow=b.progress||0,hlTap=0,selAt=0;
+  let fs=parseInt(lsGet('fs','110'))||110,locReady=false,curCfi=b.location||null,pctNow=b.progress||0,hlTap=0,selAt=0,lastLoc=null;
   const sl=$('#slider');sl.min=0;sl.max=100;sl.step=.1;sl.value=pctNow;sl.disabled=true;
   const themes={light:{body:{background:'#f3effa',color:'#1f1630'}},sepia:{body:{background:'#efe3c6',color:'#3d3220'}},dark:{body:{background:'#150f22',color:'#e6e0f2'}}};
   for(const k in themes)rend.themes.register(k,themes[k]);
@@ -1065,10 +1310,11 @@ async function startEpub(b,blob){
     if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5){selAt=Date.now();dx<0?rend.next():rend.prev();setBars(false)}});
   rend.on('keydown',e=>{if(e.key==='ArrowRight')rend.next();else if(e.key==='ArrowLeft')rend.prev()});
   rend.on('relocated',loc=>{
-    curCfi=loc.start.cfi;let pct=pctNow;
+    lastLoc=loc;curCfi=loc.start.cfi;let pct=pctNow;
     if(locReady){try{pct=ep.locations.percentageFromCfi(curCfi)*100}catch(e){}}
     if(loc.atEnd)pct=100;
     pctNow=pct;sl.value=pct;reportProgress(pct,curCfi,locReady?'':'calculando…');
+    R.eng&&R.eng.badges&&R.eng.badges();
   });
   try{await rend.display(curCfi||undefined)}catch(e){await rend.display()}
   R.hls.forEach(addHl);
@@ -1078,6 +1324,22 @@ async function startEpub(b,blob){
     next(){rend.next()},prev(){rend.prev()},
     toc:[],
     here(){return curCfi?{cfi:curCfi,label:Math.round(pctNow)+' %'}:null},
+    async pageText(){
+      const c=rend.getContents()[0];if(!c)return '';
+      try{
+        if(lastLoc){
+          const rs=c.range(lastLoc.start.cfi),re=c.range(lastLoc.end.cfi);
+          const r=c.document.createRange();r.setStart(rs.startContainer,rs.startOffset);r.setEnd(re.startContainer,re.startOffset);
+          const t=r.toString().replace(/\s+/g,' ').trim();if(t.length>20)return t;
+        }
+      }catch(e){}
+      try{return c.document.body.innerText.replace(/\s+/g,' ').trim().slice(0,3000)}catch(e){return ''}
+    },
+    async nextAsync(){const before=curCfi;try{await rend.next()}catch(e){}await new Promise(r=>setTimeout(r,450));return curCfi!==before},
+    badges(){
+      const box=$('#pagemarks');box.innerHTML='';if(!lastLoc)return;
+      [...R.marks,...R.hls.filter(hasBadge)].filter(it=>it.cfi&&cfiOn(it.cfi,lastLoc)).slice(0,6).forEach(it=>box.append(mkBtn(it,null,1,0,true)));
+    },
     spreadMode:()=>'auto',setSpread(){},zoom(){},
     font(d){fs=Math.max(70,Math.min(240,fs+(d==='+'?10:-10)));lsSet('fs',String(fs));apply()},
     onTheme(){rend.themes.select(R.theme)},
@@ -1205,6 +1467,15 @@ const STAGE={
   "Años después, la gente todavía contaba la historia de {P} y {O}. Algunos decían que era una exageración; otros juraban haber visto a {P} volver a {L2} cada primavera, sonriendo.",
   "{P} guardó {O} en un lugar seguro y se prometió no olvidar lo aprendido. Afuera, {A} esperaba a {P} con una sonrisa y un nuevo plan. La historia no había terminado; solo había cambiado de capítulo."]
 };
+STAGE.final_feliz=[
+ "Cuando todo terminó, {L} volvió a quedar en calma. {P} y {A} se sentaron a ver salir el sol, cansados pero riendo. Habían logrado lo que parecía imposible, y el camino para {W} por fin estaba abierto. Esa noche, por primera vez en mucho tiempo, {P} durmió sin miedo.",
+ "La historia se contó durante años en {L}, siempre con el mismo final: {P} volvió a casa junto a {A}, con el corazón ligero. Todo había valido la pena."];
+STAGE.final_triste=[
+ "Cuando todo terminó, {L} quedó en silencio. {P} no consiguió exactamente lo que buscaba, y entendió que algunas victorias cuestan más de lo que uno quiere pagar. Aun así, {A} le tomó la mano. Aprender a seguir adelante también era una forma de ganar.",
+ "Nadie volvió a ser el mismo. {P} guardó {O} en un cajón y, de vez en cuando, miraba hacia {L} con una sonrisa triste, recordando todo lo que se había perdido y todo lo que había aprendido."];
+STAGE.final_abierto=[
+ "Cuando amaneció, {P} miró hacia {L2} y supo que aquello no había terminado. {A} dijo algo que nunca quedó claro, y {O} brilló una vez más, como si guardara otra respuesta.",
+ "No hubo un final claro. {P} se alejó de {L} sin mirar atrás, con una pregunta nueva y {O} en el bolsillo. Quizás algún día alguien contaría lo que ocurrió después."];
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const fill=(t,c)=>{let r=t;for(let i=0;i<3;i++)r=r.replace(/\{(\w+)\}/g,(m,k)=>k in c?c[k]:m);return r};
@@ -1219,6 +1490,7 @@ function newCtx(gk,name,g){
 }
 function stageText(st,key,withAt){
   const G=GEN[st.ctx.gk];
+  if(key==="final"&&st.ctx.mood&&STAGE["final_"+st.ctx.mood])key="final_"+st.ctx.mood;
   return polish(fill((withAt&&Math.random()<.7?"{AT} ":"")+pick(STAGE[key]),{...st.ctx,AT:pick(G.atm)}));
 }
 function devText(st){
@@ -1227,10 +1499,63 @@ function devText(st){
   return polish(fill((Math.random()<.6?"{AT} ":"")+tpl,{...st.ctx,AT:pick(G.atm)}));
 }
 function endParts(st,parts){parts.push(stageText(st,"giro"),stageText(st,"climax",true),stageText(st,"final"));st.ended=true}
-function buildStory(o){
-  const st={ctx:newCtx(o.gk,o.name,o.g),opts:{...o},ended:false,di:0,created:Date.now()};
+const norm=s=>(s||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
+const KW={
+ fantasia:["fantasia","magia","magic","dragon","hechic","mago","bruja","reino","elfo","hada","princesa","castillo","encantad"],
+ misterio:["misterio","detective","crimen","pista","asesin","sospechos","investig","desaparec","enigma"],
+ scifi:["ciencia ficcion","espacio","nave","robot","planeta","futuro","alien","extraterrestre","galaxia","androide","astronauta"],
+ aventura:["aventura","tesoro","selva","isla","explorador","expedicion","pirata","jungla","mapa"],
+ terror:["terror","miedo","fantasma","embrujad","susto","monstruo","paranormal","demonio","maldit"],
+ romance:["romance","romantic","amor","enamor","beso","pareja","corazon"],
+ humor:["humor","gracios","divertid","comedia","chiste","absurd","ridicul","risa"]};
+const KEYS={lugar:"L",lugares:"L",objeto:"O",villano:"V",enemigo:"V",antagonista:"V",aliado:"A",amigo:"A",amiga:"A",quiere:"W",deseo:"W",meta:"W",objetivo:"W"};
+function parseIdea(txt){
+  const raw=(txt||"").trim(),res={over:{},rest:""};if(!raw)return res;
+  const parts=raw.split(/(?=\b(?:lugares|lugar|objeto|villano|enemigo|antagonista|aliado|amigo|amiga|quiere|deseo|meta|objetivo)\s*:)/i);
+  const rest=(/^\s*(?:lugares|lugar|objeto|villano|enemigo|antagonista|aliado|amigo|amiga|quiere|deseo|meta|objetivo)\s*:/i.test(parts[0])?"":parts.shift()).trim();
+  for(const p of parts){
+    const m=p.match(/^\s*([a-zA-Z]+)\s*:\s*([\s\S]*)$/);if(!m)continue;
+    const k=KEYS[norm(m[1])];const v=m[2].trim().replace(/[.;\s]+$/,"");if(!k||!v)continue;
+    if(k==="A"){const n=v.match(/llamad[oa]\s+([A-ZÁÉÍÓÚÑ][A-Za-zÁÉÍÓÚáéíóúñÑ]*)/);res.over.A=n?n[1]:v;res.over.A1=v}
+    else res.over[k]=v;
+  }
+  res.rest=rest;
+  const nr=norm(rest);
+  let best=0;for(const g in KW){const sc=KW[g].reduce((a,w)=>a+(nr.includes(w)?1:0),0);if(sc>best){best=sc;res.gk=g}}
+  const nm=rest.match(/(?:se llama|llamad[oa]|de nombre)\s+([A-ZÁÉÍÓÚÑ][A-Za-zÁÉÍÓÚáéíóúñÑ]+)/);if(nm)res.name=nm[1];
+  const f=(nr.match(/\b(nina|chica|mujer|ella|princesa|senora|abuela|heroina|bruja|reina)\b/g)||[]).length;
+  const mm=(nr.match(/\b(nino|chico|hombre|principe|abuelo|heroe|mago|rey|senor)\b/g)||[]).length;
+  if(f>mm)res.g="f";else if(mm>f)res.g="m";
+  if(/\b(muy larga|larga|extensa|epica)\b/.test(nr))res.len="larga";
+  else if(/\b(solo el comienzo|solo el inicio|solo el principio)\b/.test(nr))res.len="comienzo";
+  else if(/\b(corta|breve|cortita)\b/.test(nr))res.len="corta";
+  else if(/\b(media|mediana)\b/.test(nr))res.len="media";
+  if(/final feliz|termine bien|final alegre|bien al final|feliz/.test(nr))res.mood="feliz";
+  else if(/final triste|triste|tragic|amargo|termine mal/.test(nr))res.mood="triste";
+  else if(/final abierto|abierto|ambiguo|sin final|inconcluso/.test(nr))res.mood="abierto";
+  return res;
+}
+function understood(o){
+  const pr=parseIdea(o.idea||""),bits=[];
+  if(pr.gk)bits.push(GENRES.find(x=>x[0]===pr.gk)[1]);
+  if(pr.name&&!(o.name||"").trim())bits.push(pr.name);
+  if(pr.g&&!o.g)bits.push(pr.g==="f"?"ella":"él");
+  if(pr.len)bits.push(pr.len);
+  if(pr.mood)bits.push("final "+pr.mood);
+  const n=Object.keys(pr.over).length;if(n)bits.push(n+(n>1?" detalles":" detalle"));
+  return bits;
+}
+const openingFrom=t=>{t=t.replace(/\s+/g," ").trim();if(!t)return "";if(!/[.!?…]$/.test(t))t+=".";return t[0].toUpperCase()+t.slice(1)};
+function buildStory(o0){
+  const pr=parseIdea(o0.idea||"");
+  const o={...o0,gk:pr.gk||o0.gk,name:(o0.name||"").trim()||pr.name||"",g:o0.g||pr.g||null,len:pr.len||o0.len};
+  const st={ctx:newCtx(o.gk,o.name,o.g),opts:{...o0},ended:false,di:0,created:Date.now()};
+  Object.assign(st.ctx,pr.over);
+  if(pr.mood)st.ctx.mood=pr.mood;
   st.dev=shuffle(STAGE.desarrollo.map((_,i)=>i));
-  const parts=[stageText(st,"inicio"),stageText(st,"detonante")];
+  const parts=[];
+  if(o0.useIdea&&pr.rest)parts.push(openingFrom(pr.rest));
+  parts.push(stageText(st,"inicio"),stageText(st,"detonante"));
   const n={comienzo:0,corta:1,media:3,larga:5}[o.len];
   for(let i=0;i<(n==null?1:n);i++)parts.push(devText(st));
   if(o.len!=="comienzo")endParts(st,parts);
@@ -1241,7 +1566,7 @@ function buildStory(o){
 const ST={view:"create",cur:null,opts:{gk:"fantasia",name:"",g:null,len:"media"}};
 const wc=t=>{t=(t||"").trim();return t?t.split(/\s+/).length:0};
 function stOpen(){$("#stories").hidden=false;document.documentElement.style.overflow="hidden";stRender()}
-function stClose(){stSync();$("#stories").hidden=true;document.documentElement.style.overflow=""}
+function stClose(){stSync();ttsStop();$("#stories").hidden=true;document.documentElement.style.overflow=""}
 function stSync(){const t=$("#eText"),ti=$("#eTitle");if(ST.cur&&t&&ti){ST.cur.text=t.value;ST.cur.title=ti.value}}
 function bindSeg(id,fn){const root=$("#"+id);root.onclick=e=>{const b=e.target.closest("button");if(!b)return;fn(b.dataset.v);root.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)))}}
 const segHTML=(items,cur)=>items.map(([k,t])=>`<button data-v="${k}" aria-pressed="${cur===k}">${esc(t)}</button>`).join("");
@@ -1254,6 +1579,10 @@ $("#bStory").onclick=stOpen;$("#stBack").onclick=stClose;
 function renderForm(){
   const o=ST.opts;
   $("#stBody").innerHTML=`<div class="stcard">
+    <div><label class="l" for="gIdea">Cuéntame cómo la quieres (opcional)</label>
+      <textarea id="gIdea" class="stIdea" maxlength="800" placeholder="Ej.: Una historia de terror con una niña llamada Ana, corta. lugar: la casa de mi abuela. quiere: encontrar a su gato.">${esc(o.idea||"")}</textarea>
+      <label class="chkrow"><input type="checkbox" id="gUse"${o.useIdea?" checked":""}> Empezar la historia con mi texto</label>
+      <p class="hint">Reconozco palabras como el género (miedo, espacio, amor…), “llamada Ana”, niña o niño, y corta o larga. Para decidir más cosas, escribe al final: lugar:, objeto:, villano:, aliado: o quiere: (quiere empieza con un verbo, por ejemplo “encontrar a su gato”).</p></div>
     <div><div class="l">Género</div><div class="stseg" id="gGen">${segHTML(GENRES,o.gk)}</div></div>
     <div><label class="l" for="gName">Nombre del protagonista (opcional)</label><input type="text" id="gName" maxlength="30" value="${esc(o.name)}" placeholder="Si lo dejas vacío, elijo uno" autocomplete="off"></div>
     <div><div class="l">El protagonista es</div><div class="stseg" id="gGnd">${segHTML([["f","Ella"],["m","Él"],["","Al azar"]],o.g||"")}</div></div>
@@ -1262,8 +1591,14 @@ function renderForm(){
     <p class="hint">Las historias se arman con plantillas dentro de la app, sin internet y sin límite. Puedes crear todas las que quieras, editar el texto a tu gusto, seguirlas escena por escena y guardarlas.</p></div>`;
   bindSeg("gGen",v=>o.gk=v);bindSeg("gGnd",v=>o.g=v||null);bindSeg("gLen",v=>o.len=v);
   $("#gName").oninput=e=>{o.name=e.target.value};
-  $("#gMake").onclick=()=>{ST.cur=buildStory({...o});renderEditor()};
-  $("#gRand").onclick=()=>{ST.cur=buildStory({gk:pick(GENRES)[0],name:"",g:null,len:pick(["corta","media","larga"])});renderEditor()};
+  $("#gIdea").oninput=e=>{o.idea=e.target.value};
+  $("#gUse").onchange=e=>{o.useIdea=e.target.checked};
+  $("#gMake").onclick=()=>{
+    ST.cur=buildStory({...o});renderEditor();
+    if((o.idea||"").trim()){const b=understood(o);
+      toast(b.length?"Entendí: "+b.join(" · "):"No reconocí palabras clave; usé tus ajustes. Prueba “Empezar la historia con mi texto”.")}
+  };
+  $("#gRand").onclick=()=>{ST.cur=buildStory({gk:pick(GENRES)[0],name:"",g:null,len:pick(["corta","media","larga"]),idea:"",useIdea:false});renderEditor()};
   $("#gBlank").onclick=()=>{ST.cur={title:"",text:"",ended:true};renderEditor()};
 }
 function growText(){const t=$("#eText");if(!t)return;t.style.height="auto";t.style.height=Math.max(t.scrollHeight+6,Math.round(innerHeight*.5))+"px";const c=$("#eCount");if(c)c.textContent=wc(t.value)+" palabras"}
@@ -1279,10 +1614,18 @@ function renderEditor(){
     <div class="stbar">
       ${gen?`<button class="btn" id="eMore"${c.ended?" disabled":""}>Seguir</button><button class="btn" id="eEnd"${c.ended?" disabled":""}>Terminar</button>`:""}
       ${gen&&c.opts?`<button class="btn" id="eAgain">Otra versión</button>`:""}
-      <span class="grow"></span><span class="hint" id="eCount"></span>
+      <button class="btn" id="eListen">Escuchar</button><span class="grow"></span><span class="hint" id="eCount"></span>
       <button class="btn" id="eCopy">Copiar</button><button class="btn primary" id="eSave">Guardar</button><button class="btn" id="eNew">Nueva</button>
     </div></div>`;
   const t=$("#eText");t.oninput=growText;growText();
+  $("#eListen").onclick=()=>{
+    if(!ttsOK()){toast("Tu navegador no tiene lectura en voz alta");return}
+    stSync();
+    if(TTS.on){ttsStop();return}
+    const ch=ttsChunks((c.title?c.title+". ":"")+c.text);if(!ch.length){toast("No hay texto que leer");return}
+    ttsPlay(ch,()=>ttsStop());
+  };
+  ttsUI();
   if($("#eMore"))$("#eMore").onclick=()=>{stSync();c.text=c.text.replace(/\s+$/,"")+"\n\n"+devText(c);t.value=c.text;growText();scrollTo(0,0);$("#stories").scrollTo({top:$("#stories").scrollHeight,behavior:"smooth"})};
   if($("#eEnd"))$("#eEnd").onclick=()=>{stSync();const p=[];endParts(c,p);c.text=c.text.replace(/\s+$/,"")+"\n\n"+p.join("\n\n");t.value=c.text;growText();$("#eMore").disabled=true;$("#eEnd").disabled=true;$("#stories").scrollTo({top:$("#stories").scrollHeight,behavior:"smooth"})};
   if($("#eAgain"))armed($("#eAgain"),"¿Reemplazar el texto?",()=>{const n=buildStory(c.opts);n.id=c.id;ST.cur=n;renderEditor()});
@@ -1324,6 +1667,7 @@ async function renderMine(){
   try{await IDB.open();store=IDB}
   catch(e){store=MEM;const n=$('#notice');n.hidden=false;n.textContent='Este navegador bloquea el almacenamiento. Puedes usar la biblioteca, pero los libros se perderán al cerrar la página.'}
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+  try{speechSynthesis.getVoices()}catch(e){}
   try{[books,shelves]=await Promise.all([store.all('books'),store.all('shelves')])}catch(e){books=[];shelves=[]}
   shelves.sort((a,b)=>(a.position||0)-(b.position||0));
   render();
