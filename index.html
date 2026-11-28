@@ -204,6 +204,12 @@ body.dragging{-webkit-user-select:none;user-select:none;cursor:grabbing}
 .st-top{position:sticky;top:0;z-index:2;background:var(--bg);display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-block:calc(8px + env(safe-area-inset-top,0px)) 8px;padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));border-bottom:1px solid var(--line)}
 .st-top h2{font:600 22px var(--font-display);margin:0;flex:1;min-width:0}
 .st-body{max-width:760px;margin:0 auto;padding-block:16px calc(40px + env(safe-area-inset-bottom,0px));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.pfav{width:84px;height:84px;border-radius:50%;background:var(--surface);border:2px solid var(--accent);display:flex;align-items:center;justify-content:center;font-size:44px;flex:none}
+.pfrow{display:flex;gap:14px;align-items:center}
+.pfem{display:grid;grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:6px}
+.pfem button{font-size:24px;padding:6px;border-radius:12px;border:1px solid var(--line);background:var(--surface)}
+.pfem button[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.pfstats{display:flex;gap:10px;flex-wrap:wrap}.pfstats div{flex:1;min-width:90px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--surface);text-align:center}.pfstats b{display:block;font-size:22px}
 .stseg{display:flex;gap:6px;flex-wrap:wrap}
 .stseg button{padding:8px 13px;border-radius:999px;border:1px solid var(--line);background:var(--surface);font-size:14px}
 .stseg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
@@ -1481,6 +1487,18 @@ const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(M
 const fill=(t,c)=>{let r=t;for(let i=0;i<3;i++)r=r.replace(/\{(\w+)\}/g,(m,k)=>k in c?c[k]:m);return r};
 const polish=t=>t.replace(/\bde el\b/g,"del").replace(/\bDe el\b/g,"Del").replace(/\ba el\b/g,"al").replace(/\bA el\b/g,"Al")
   .replace(/\s{2,}/g," ").replace(/\s+([.,;:!?])/g,"$1").replace(/(^|[.!?]\s+)([a-záéíóúñ])/g,(m,a,b)=>a+b.toUpperCase()).trim();
+const PAIRN={het:"pareja hetero",gay:"pareja gay",les:"pareja lésbica",bi:"pareja bi"};
+STAGE.amor=[
+ "Entre {P} y {B} había algo que ninguno de los dos se atrevía a nombrar: cada vez que sus miradas se cruzaban, el aire parecía quedarse quieto.",
+ "{B} se quedó junto a {P} durante toda la noche en {L}, y {P} descubrió que tenerlo cerca lo cambiaba todo.",
+ "Cuando {P} dudó, {B} le tomó la mano y le dijo que no tenía que enfrentarlo todo en soledad.",
+ "{P} se sorprendió sonriendo sin motivo mientras {B} hablaba; hacía mucho que nadie lo hacía sentir así.",
+ "Una broma de {B} rompió la tensión, y por un instante {P} olvidó el peligro, el miedo y hasta la razón de estar en {L}."];
+STAGE.amor_final=["Al final, {P} y {B} caminaron juntos, de la mano, y por primera vez ninguno sintió miedo de lo que venía.",
+ "{B} sonrió, {P} también, y no hizo falta decir nada más: lo que sentían ya se entendía."];
+STAGE.amor_triste=["Aunque el final fue amargo, {P} guardó para siempre el recuerdo de {B}, como la parte más luminosa de todo lo vivido."];
+STAGE.amor_abierto=["{P} y {B} se miraron una última vez; lo que sería de ellos quedó sin responder, esperando otro día."];
+function loveEnd(st){const m=st.ctx.mood;return polish(fill(pick(STAGE["amor_"+m]||STAGE.amor_final),st.ctx))}
 function newCtx(gk,name,g){
   const G=GEN[gk];g=g||pick(["f","m"]);
   const ally=pick(G.aliado),ls=shuffle(G.lugar);
@@ -1495,10 +1513,11 @@ function stageText(st,key,withAt){
 }
 function devText(st){
   if(!st.dev){st.dev=shuffle(STAGE.desarrollo.map((_,i)=>i));st.di=0}
-  const G=GEN[st.ctx.gk],tpl=STAGE.desarrollo[st.dev[st.di++%st.dev.length]];
+  const G=GEN[st.ctx.gk],idx=st.di++,tpl=STAGE.desarrollo[st.dev[idx%st.dev.length]];
+  if(st.ctx.B&&idx%2===1)return polish(fill(pick(STAGE.amor),st.ctx));
   return polish(fill((Math.random()<.6?"{AT} ":"")+tpl,{...st.ctx,AT:pick(G.atm)}));
 }
-function endParts(st,parts){parts.push(stageText(st,"giro"),stageText(st,"climax",true),stageText(st,"final"));st.ended=true}
+function endParts(st,parts){parts.push(stageText(st,"giro"),stageText(st,"climax",true));if(st.ctx.B)parts.push(loveEnd(st));parts.push(stageText(st,"final"));st.ended=true}
 const norm=s=>(s||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
 const KW={
  fantasia:["fantasia","magia","magic","dragon","hechic","mago","bruja","reino","elfo","hada","princesa","castillo","encantad"],
@@ -1508,11 +1527,11 @@ const KW={
  terror:["terror","miedo","fantasma","embrujad","susto","monstruo","paranormal","demonio","maldit"],
  romance:["romance","romantic","amor","enamor","beso","pareja","corazon"],
  humor:["humor","gracios","divertid","comedia","chiste","absurd","ridicul","risa"]};
-const KEYS={lugar:"L",lugares:"L",objeto:"O",villano:"V",enemigo:"V",antagonista:"V",aliado:"A",amigo:"A",amiga:"A",quiere:"W",deseo:"W",meta:"W",objetivo:"W"};
+const KEYS={lugar:"L",lugares:"L",objeto:"O",villano:"V",enemigo:"V",antagonista:"V",aliado:"A",amigo:"A",amiga:"A",quiere:"W",deseo:"W",meta:"W",objetivo:"W",universo:"U",saga:"U",serie:"U",pelicula:"U",personajes:"C"};
 function parseIdea(txt){
   const raw=(txt||"").trim(),res={over:{},rest:""};if(!raw)return res;
-  const parts=raw.split(/(?=\b(?:lugares|lugar|objeto|villano|enemigo|antagonista|aliado|amigo|amiga|quiere|deseo|meta|objetivo)\s*:)/i);
-  const rest=(/^\s*(?:lugares|lugar|objeto|villano|enemigo|antagonista|aliado|amigo|amiga|quiere|deseo|meta|objetivo)\s*:/i.test(parts[0])?"":parts.shift()).trim();
+  const parts=raw.split(/(?=\b(?:lugares|lugar|objeto|villano|enemigo|antagonista|aliado|amigo|amiga|quiere|deseo|meta|objetivo|universo|saga|serie|pelicula|personajes)\s*:)/i);
+  const rest=(/^\s*(?:lugares|lugar|objeto|villano|enemigo|antagonista|aliado|amigo|amiga|quiere|deseo|meta|objetivo|universo|saga|serie|pelicula|personajes)\s*:/i.test(parts[0])?"":parts.shift()).trim();
   for(const p of parts){
     const m=p.match(/^\s*([a-zA-Z]+)\s*:\s*([\s\S]*)$/);if(!m)continue;
     const k=KEYS[norm(m[1])];const v=m[2].trim().replace(/[.;\s]+$/,"");if(!k||!v)continue;
@@ -1533,6 +1552,10 @@ function parseIdea(txt){
   if(/final feliz|termine bien|final alegre|bien al final|feliz/.test(nr))res.mood="feliz";
   else if(/final triste|triste|tragic|amargo|termine mal/.test(nr))res.mood="triste";
   else if(/final abierto|abierto|ambiguo|sin final|inconcluso/.test(nr))res.mood="abierto";
+  if(/\b(lesbic[ao]s?|dos (chicas|mujeres|princesas|reinas|brujas)|ella y ella|pareja de mujeres)\b/.test(nr))res.pair="les";
+  else if(/\b(gay|gays|homosexual|dos (chicos|hombres|principes|reyes|magos)|el y el|pareja de hombres)\b/.test(nr))res.pair="gay";
+  else if(/\b(hetero|heterosexual|chico y chica|nino y nina|nina y nino|hombre y mujer|ella y el|el y ella|principe y princesa)\b/.test(nr))res.pair="het";
+  else if(/\b(bisexual|bi|pansexual)\b/.test(nr))res.pair="bi";
   return res;
 }
 function understood(o){
@@ -1542,20 +1565,37 @@ function understood(o){
   if(pr.g&&!o.g)bits.push(pr.g==="f"?"ella":"él");
   if(pr.len)bits.push(pr.len);
   if(pr.mood)bits.push("final "+pr.mood);
+  if(pr.pair||o.pair)bits.push(PAIRN[o.pair||pr.pair]);
+  if((o.uni||"").trim()||pr.over.U)bits.push("fanfic de "+((o.uni||"").trim()||pr.over.U));
   const n=Object.keys(pr.over).length;if(n)bits.push(n+(n>1?" detalles":" detalle"));
   return bits;
 }
 const openingFrom=t=>{t=t.replace(/\s+/g," ").trim();if(!t)return "";if(!/[.!?…]$/.test(t))t+=".";return t[0].toUpperCase()+t.slice(1)};
 function buildStory(o0){
   const pr=parseIdea(o0.idea||"");
-  const o={...o0,gk:pr.gk||o0.gk,name:(o0.name||"").trim()||pr.name||"",g:o0.g||pr.g||null,len:pr.len||o0.len};
+  const pair=o0.pair||pr.pair||"";
+  const uni=((o0.uni||"").trim()||pr.over.U||"").trim();
+  const chars=((o0.chars||"").trim()||pr.over.C||"").split(/\s*(?:,|;|\sy\s)\s*/).map(x=>x.trim()).filter(Boolean);
+  let g=o0.g||pr.g||null;if(pair==="gay")g="m";else if(pair==="les")g="f";
+  const o={...o0,gk:pr.gk||o0.gk,name:(o0.name||"").trim()||chars[0]||pr.name||"",g,len:pr.len||o0.len};
   const st={ctx:newCtx(o.gk,o.name,o.g),opts:{...o0},ended:false,di:0,created:Date.now()};
-  Object.assign(st.ctx,pr.over);
+  const ov={...pr.over};delete ov.U;delete ov.C;
+  Object.assign(st.ctx,ov);
   if(pr.mood)st.ctx.mood=pr.mood;
+  if(uni){st.ctx.U=uni;if(!ov.L)st.ctx.L="el mundo de "+uni;st.ctx.L2="otro rincón de "+uni;st.uni=uni}
+  let ci=1;
+  if(pair){
+    const bg=pair==="gay"?"m":pair==="les"?"f":pair==="het"?(st.ctx.g==="f"?"m":"f"):pick(["f","m"]);
+    let bn=chars[ci];if(bn)ci++;else{do{bn=pick(bg==="f"?NAMES_F:NAMES_M)}while(bn===st.ctx.P)}
+    st.ctx.B=bn;st.ctx.bp=bg==="f"?"ella":"él";st.pair=pair;
+  }
+  if(chars[ci]&&!ov.A){st.ctx.A=chars[ci];st.ctx.A1=chars[ci];ci++}
+  if(chars[ci]&&!ov.V){st.ctx.V=chars[ci];ci++}
   st.dev=shuffle(STAGE.desarrollo.map((_,i)=>i));
   const parts=[];
   if(o0.useIdea&&pr.rest)parts.push(openingFrom(pr.rest));
   parts.push(stageText(st,"inicio"),stageText(st,"detonante"));
+  if(st.ctx.B)parts.push(polish(fill(pick(STAGE.amor),st.ctx)));
   const n={comienzo:0,corta:1,media:3,larga:5}[o.len];
   for(let i=0;i<(n==null?1:n);i++)parts.push(devText(st));
   if(o.len!=="comienzo")endParts(st,parts);
@@ -1571,8 +1611,8 @@ function stSync(){const t=$("#eText"),ti=$("#eTitle");if(ST.cur&&t&&ti){ST.cur.t
 function bindSeg(id,fn){const root=$("#"+id);root.onclick=e=>{const b=e.target.closest("button");if(!b)return;fn(b.dataset.v);root.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)))}}
 const segHTML=(items,cur)=>items.map(([k,t])=>`<button data-v="${k}" aria-pressed="${cur===k}">${esc(t)}</button>`).join("");
 function stRender(){
-  $("#stTabs").innerHTML=segHTML([["create","Crear"],["mine","Mis historias"]],ST.view);
-  if(ST.view==="mine")renderMine();else if(ST.cur)renderEditor();else renderForm();
+  $("#stTabs").innerHTML=segHTML([["create","Crear"],["mine","Mis historias"],["perfil","Perfil"]],ST.view);
+  if(ST.view==="mine")renderMine();else if(ST.view==="perfil")renderPerfil();else if(ST.cur)renderEditor();else renderForm();
 }
 $("#stTabs").onclick=e=>{const b=e.target.closest("button");if(!b)return;stSync();ST.view=b.dataset.v;stRender()};
 $("#bStory").onclick=stOpen;$("#stBack").onclick=stClose;
@@ -1586,10 +1626,16 @@ function renderForm(){
     <div><div class="l">Género</div><div class="stseg" id="gGen">${segHTML(GENRES,o.gk)}</div></div>
     <div><label class="l" for="gName">Nombre del protagonista (opcional)</label><input type="text" id="gName" maxlength="30" value="${esc(o.name)}" placeholder="Si lo dejas vacío, elijo uno" autocomplete="off"></div>
     <div><div class="l">El protagonista es</div><div class="stseg" id="gGnd">${segHTML([["f","Ella"],["m","Él"],["","Al azar"]],o.g||"")}</div></div>
+    <div><div class="l">Pareja (opcional)</div><div class="stseg" id="gPair">${segHTML([["","Sin romance"],["het","Hetero"],["gay","Gay"],["les","Lésbica"],["bi","Bi / otra"]],o.pair||"")}</div>
+      <p class="hint">También lo reconozco si lo escribes arriba (“dos chicos”, “ella y ella”, “gay”, “hetero”…). En gay y lésbica, el protagonista y su pareja son del mismo género.</p></div>
+    <div><label class="l" for="gUni">Saga, película, serie o universo (opcional)</label><input type="text" id="gUni" maxlength="60" value="${esc(o.uni||"")}" placeholder="Ej.: Marvel, Harry Potter, Los juegos del hambre" autocomplete="off"></div>
+    <div><label class="l" for="gChars">Personajes (separados por coma)</label><input type="text" id="gChars" maxlength="120" value="${esc(o.chars||"")}" placeholder="Ej.: Tony Stark, Peter Parker, Thanos" autocomplete="off">
+      <p class="hint">Orden: protagonista, pareja (si elegiste una), aliado y villano. Es un fanfic no oficial: la app no trae textos de esas obras, solo usa los nombres que tú escribas.</p></div>
     <div><div class="l">Extensión</div><div class="stseg" id="gLen">${segHTML([["comienzo","Solo el comienzo"],["corta","Corta"],["media","Media"],["larga","Larga"]],o.len)}</div></div>
     <div class="row"><button class="btn primary" id="gMake">Crear historia</button><button class="btn" id="gRand">Sorpréndeme</button><button class="btn" id="gBlank">Escribir desde cero</button></div>
     <p class="hint">Las historias se arman con plantillas dentro de la app, sin internet y sin límite. Puedes crear todas las que quieras, editar el texto a tu gusto, seguirlas escena por escena y guardarlas.</p></div>`;
-  bindSeg("gGen",v=>o.gk=v);bindSeg("gGnd",v=>o.g=v||null);bindSeg("gLen",v=>o.len=v);
+  bindSeg("gGen",v=>o.gk=v);bindSeg("gGnd",v=>o.g=v||null);bindSeg("gLen",v=>o.len=v);bindSeg("gPair",v=>o.pair=v||"");
+  $("#gUni").oninput=e=>{o.uni=e.target.value};$("#gChars").oninput=e=>{o.chars=e.target.value};
   $("#gName").oninput=e=>{o.name=e.target.value};
   $("#gIdea").oninput=e=>{o.idea=e.target.value};
   $("#gUse").onchange=e=>{o.useIdea=e.target.checked};
@@ -1615,7 +1661,7 @@ function renderEditor(){
       ${gen?`<button class="btn" id="eMore"${c.ended?" disabled":""}>Seguir</button><button class="btn" id="eEnd"${c.ended?" disabled":""}>Terminar</button>`:""}
       ${gen&&c.opts?`<button class="btn" id="eAgain">Otra versión</button>`:""}
       <button class="btn" id="eListen">Escuchar</button><span class="grow"></span><span class="hint" id="eCount"></span>
-      <button class="btn" id="eCopy">Copiar</button><button class="btn primary" id="eSave">Guardar</button><button class="btn" id="eNew">Nueva</button>
+      <button class="btn" id="eCopy">Copiar</button><button class="btn" id="eShare">Compartir</button><button class="btn primary" id="eSave">Guardar</button><button class="btn" id="eNew">Nueva</button>
     </div></div>`;
   const t=$("#eText");t.oninput=growText;growText();
   $("#eListen").onclick=()=>{
@@ -1632,11 +1678,12 @@ function renderEditor(){
   $("#eCopy").onclick=()=>{stSync();const txt=(c.title?c.title+"\n\n":"")+c.text;
     const fb=()=>{t.focus();t.select();toast("Selecciona y copia el texto")};
     try{navigator.clipboard.writeText(txt).then(()=>toast("Copiado"),fb)}catch(e){fb()}};
+  $("#eShare").onclick=()=>{stSync();shareStory(c)};
   $("#eSave").onclick=async()=>{
     stSync();
     if(!c.text.trim()&&!c.title.trim()){toast("Escribe algo antes de guardar");return}
     const rec={title:c.title.trim()||"Historia sin título",text:c.text,updated:Date.now(),created:c.created||Date.now(),
-      ctx:c.ctx||null,dev:c.dev||null,di:c.di||0,ended:!!c.ended,opts:c.opts||null};
+      uni:c.uni||null,by:c.by||null,pair:c.pair||null,ctx:c.ctx||null,dev:c.dev||null,di:c.di||0,ended:!!c.ended,opts:c.opts||null};
     if(c.id)rec.id=c.id;
     try{rec.id=await store.put("stories",rec);c.id=rec.id;c.created=rec.created;toast("Historia guardada")}catch(e){toast("No se pudo guardar")}
   };
@@ -1645,18 +1692,73 @@ function renderEditor(){
   const origClick=nb.onclick;
   nb.onclick=()=>{stSync();if(c.id||!c.text.trim()){ST.cur=null;renderForm()}else origClick()};
 }
+/* ---------- perfil ---------- */
+let PROF_MEM=null;
+function getProf(){
+  let p=null;try{p=JSON.parse(localStorage.getItem("bib_perfil")||"null")}catch(e){}
+  p=p||PROF_MEM||{name:"",emoji:"📚",bio:""};return p;
+}
+function setProf(p){PROF_MEM=p;try{localStorage.setItem("bib_perfil",JSON.stringify(p))}catch(e){}}
+const PF_EMO=["📚","🦊","🐉","🌙","⭐","🔮","🦋","🌸","🐺","🧙","👑","🎭","🚀","🌊","🔥","🍀","🐱","🦄","🗡️","💜","🕯️","🌈","🐦‍⬛","✨"];
+async function renderPerfil(){
+  const p=getProf();let list=[];try{list=await store.all("stories")}catch(e){}
+  const words=list.reduce((n,x)=>n+wc(x.text),0);
+  $("#stBody").innerHTML=`<div class="stcard">
+    <div class="pfrow"><div class="pfav" id="pfAv">${esc(p.emoji||"📚")}</div>
+      <div style="flex:1;min-width:0"><label class="l" for="pfName">Tu nombre o seudónimo</label><input type="text" id="pfName" maxlength="30" value="${esc(p.name)}" placeholder="Ej.: Luna Escritora" autocomplete="off"></div></div>
+    <div><div class="l">Tu avatar</div><div class="pfem" id="pfEm">${PF_EMO.map(e=>`<button data-e="${e}" aria-pressed="${e===p.emoji}">${e}</button>`).join("")}</div>
+      <input type="text" id="pfCustom" maxlength="4" placeholder="…o escribe otro emoji" style="margin-top:8px;max-width:220px" autocomplete="off"></div>
+    <div><label class="l" for="pfBio">Sobre ti</label><textarea id="pfBio" maxlength="160" class="stIdea" placeholder="Lo que quieras contar: qué lees, qué escribes…">${esc(p.bio||"")}</textarea></div>
+    <div class="pfstats"><div><b>${list.length}</b>historias</div><div><b>${words}</b>palabras</div><div><b>${(typeof books!=="undefined"?books.length:0)}</b>libros</div></div>
+    <div class="row"><button class="btn primary" id="pfSave">Guardar perfil</button></div>
+    <p class="hint">Tu perfil se guarda en este dispositivo y aparece como autor al compartir una historia. Publicarlas en una galería para otros usuarios necesita un servidor con cuentas; esa parte todavía no está en la app.</p></div>`;
+  const cur={...p};
+  const setE=e=>{cur.emoji=e;$("#pfAv").textContent=e;$("#pfEm").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.e===e)))};
+  $("#pfEm").onclick=e=>{const b=e.target.closest("button");if(b)setE(b.dataset.e)};
+  $("#pfCustom").oninput=e=>{const v=e.target.value.trim();if(v)setE(v)};
+  $("#pfSave").onclick=()=>{cur.name=$("#pfName").value.trim();cur.bio=$("#pfBio").value.trim();setProf(cur);toast("Perfil guardado")};
+}
+/* ---------- compartir / exportar / importar ---------- */
+function storyText(s){const p=getProf();return (s.title?s.title+"\n\n":"")+s.text+"\n\n— "+(p.name||"Anónimo")+(s.uni?" · Fanfic no oficial de "+s.uni:"")+"\nEscrita con Mi Biblioteca"}
+async function shareStory(s){
+  const txt=storyText(s);
+  if(!(s.text||"").trim()){toast("No hay texto para compartir");return}
+  if(navigator.share){try{await navigator.share({title:s.title||"Historia",text:txt});return}catch(e){if(e&&e.name==="AbortError")return}}
+  try{await navigator.clipboard.writeText(txt);toast("Historia copiada; pégala donde quieras compartirla")}catch(e){toast("No se pudo compartir; usa Copiar")}
+}
+function exportStory(s){
+  const p=getProf();
+  const data={app:"mi-biblioteca",v:1,title:s.title||"",text:s.text||"",uni:s.uni||null,author:p.name||s.by||"",created:s.created||Date.now()};
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:"application/json"}));
+  a.download=((s.title||"historia").replace(/[^\w\- áéíóúñÁÉÍÓÚÑ]/g,"").trim().slice(0,40)||"historia")+".json";
+  document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);
+}
+async function importStory(file){
+  let txt="";try{txt=await file.text()}catch(e){toast("No se pudo leer el archivo");return}
+  let d=null;try{d=JSON.parse(txt)}catch(e){}
+  if(!d||typeof d.text!=="string")d={title:file.name.replace(/\.[^.]+$/,""),text:txt};
+  if(!d.text.trim()){toast("El archivo está vacío");return}
+  const now=Date.now();
+  try{await store.put("stories",{title:String(d.title||"Historia importada").slice(0,120),text:d.text,uni:d.uni||null,by:d.author||null,updated:now,created:now,ctx:null,dev:null,di:0,ended:true,opts:null});toast("Historia importada");renderMine()}
+  catch(e){toast("No se pudo guardar")}
+}
 async function renderMine(){
   let list=[];try{list=await store.all("stories")}catch(e){}
   list.sort((a,b)=>b.updated-a.updated);
   const body=$("#stBody");
-  if(!list.length){body.innerHTML=`<div class="empty"><h2>Aún no guardas historias</h2><p>Crea una en la pestaña Crear y toca Guardar.</p></div>`;return}
-  body.innerHTML=`<div class="stlist">${list.map(s=>`<div class="stitem" data-id="${s.id}"><div class="stt">${esc(s.title)}</div>
-    <div class="hint">${new Date(s.updated).toLocaleDateString("es")} · ${wc(s.text)} palabras</div>
+  const imp=`<div class="row" style="margin-bottom:10px"><button class="btn" id="mImp">Importar historia</button><input type="file" id="mFile" accept=".json,.txt,text/plain,application/json" hidden></div>`;
+  const bindImp=()=>{$("#mImp").onclick=()=>$("#mFile").click();$("#mFile").onchange=e=>{const f=e.target.files[0];if(f)importStory(f);e.target.value=""}};
+  if(!list.length){body.innerHTML=imp+`<div class="empty"><h2>Aún no guardas historias</h2><p>Crea una en la pestaña Crear y toca Guardar, o importa la de un amigo.</p></div>`;bindImp();return}
+  body.innerHTML=imp+`<div class="stlist">${list.map(s=>`<div class="stitem" data-id="${s.id}"><div class="stt">${esc(s.title)}</div>
+    <div class="hint">${new Date(s.updated).toLocaleDateString("es")} · ${wc(s.text)} palabras${s.by?" · por "+esc(s.by):""}${s.uni?" · fanfic de "+esc(s.uni):""}</div>
     <div class="stp">${esc(s.text.slice(0,150))}${s.text.length>150?"…":""}</div>
-    <div class="row"><button class="btn sm" data-a="open">Abrir</button><button class="btn sm danger" data-a="del">Eliminar</button></div></div>`).join("")}</div>`;
+    <div class="row"><button class="btn sm" data-a="open">Abrir</button><button class="btn sm" data-a="share">Compartir</button><button class="btn sm" data-a="file">Archivo</button><button class="btn sm danger" data-a="del">Eliminar</button></div></div>`).join("")}</div>`;
+  bindImp();
   body.querySelectorAll(".stitem").forEach(card=>{
     const s=list.find(x=>x.id===+card.dataset.id);
     card.querySelector('[data-a="open"]').onclick=()=>{ST.cur={...s};ST.view="create";stRender()};
+    card.querySelector('[data-a="share"]').onclick=()=>shareStory(s);
+    card.querySelector('[data-a="file"]').onclick=()=>exportStory(s);
     armed(card.querySelector('[data-a="del"]'),"Toca otra vez para eliminar",async()=>{await store.del("stories",s.id);if(ST.cur&&ST.cur.id===s.id)ST.cur=null;renderMine()});
   });
 }
