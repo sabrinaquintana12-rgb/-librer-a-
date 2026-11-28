@@ -204,6 +204,14 @@ body.dragging{-webkit-user-select:none;user-select:none;cursor:grabbing}
 .st-top{position:sticky;top:0;z-index:2;background:var(--bg);display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-block:calc(8px + env(safe-area-inset-top,0px)) 8px;padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));border-bottom:1px solid var(--line)}
 .st-top h2{font:600 22px var(--font-display);margin:0;flex:1;min-width:0}
 .st-body{max-width:760px;margin:0 auto;padding-block:16px calc(40px + env(safe-area-inset-bottom,0px));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.pals{display:flex;gap:10px;flex-wrap:wrap}
+.pdot{display:grid;gap:6px;justify-items:center;padding:8px 10px;border-radius:14px;border:1px solid var(--line);background:var(--surface);min-width:74px}
+.pdot i{width:34px;height:34px;border-radius:50%;display:block}
+.pdot span{font-size:12px}
+.pdot[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+#romBox{display:grid;gap:10px;padding:12px;border:1px dashed var(--line);border-radius:14px}
+#romBox[hidden]{display:none}
+.live{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .pfav{width:84px;height:84px;border-radius:50%;background:var(--surface);border:2px solid var(--accent);display:flex;align-items:center;justify-content:center;font-size:44px;flex:none}
 .pfrow{display:flex;gap:14px;align-items:center}
 .pfem{display:grid;grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:6px}
@@ -418,7 +426,7 @@ function renderChips(){
     chip('new','Sin empezar',n(b=>!b.progress),cur==='new')+
     chip('done','Terminados',n(b=>b.progress>=99.5),cur==='done')+
     shelves.map(s=>chip('shelf:'+s.id,s.name,n(b=>(b.shelves||[]).includes(s.id)),cur==='shelf:'+s.id)).join('')+
-    `<button class="chip ghost" data-chip="newshelf">+ Estantería</button><button class="chip ghost" data-chip="storage">Almacenamiento</button>`;
+    `<button class="chip ghost" data-chip="newshelf">+ Estantería</button><button class="chip ghost" data-chip="storage">Almacenamiento</button><button class="chip ghost" data-chip="color">Color</button>`;
 }
 /* estantería */
 function shelfMetrics(){
@@ -566,6 +574,7 @@ $('#chips').onclick=e=>{
   const c=e.target.closest('[data-chip]');if(!c)return;const k=c.dataset.chip;
   if(k==='newshelf'){shelfSheet(null);return}
   if(k==='storage'){storageSheet();return}
+  if(k==='color'){colorSheet();return}
   filter=k.startsWith('shelf:')?{type:'shelf',id:+k.slice(6)}:{type:k,id:null};render();
 };
 $('#shelfBar').onclick=async e=>{
@@ -1499,6 +1508,50 @@ STAGE.amor_final=["Al final, {P} y {B} caminaron juntos, de la mano, y por prime
 STAGE.amor_triste=["Aunque el final fue amargo, {P} guardó para siempre el recuerdo de {B}, como la parte más luminosa de todo lo vivido."];
 STAGE.amor_abierto=["{P} y {B} se miraron una última vez; lo que sería de ellos quedó sin responder, esperando otro día."];
 function loveEnd(st){const m=st.ctx.mood;return polish(fill(pick(STAGE["amor_"+m]||STAGE.amor_final),st.ctx))}
+const ROMT=["enemigos","prohibido","celos","reencuentro","amigos","falsa"];
+const TROPES=[["enemigos","Enemigos a amantes"],["prohibido","Amor prohibido"],["secreto","Un secreto oscuro"],["traicion","Traición"],["celos","Celos o triángulo"],["rescate","Rescate"],["reencuentro","Reencuentro"],["amigos","Amigos de siempre"],["falsa","Falsa pareja"]];
+const TROPE={
+ enemigos:["Desde el primer día, {P} y {X} se habían odiado con elegancia: miradas de hielo, frases afiladas y ni una tregua. Pero en {L} no les quedó más remedio que depender el uno del otro.","—Esto no cambia nada —dijo {X} entre dientes. {P} sonrió a medias: ya habían cambiado muchas cosas, y los dos lo sabían.","{P} se descubrió buscando a {X} entre la gente, y eso, más que cualquier pelea, lo asustó."],
+ prohibido:["Lo suyo estaba prohibido, y justo por eso cada encuentro con {X} sabía a peligro y a hogar al mismo tiempo.","Se veían a escondidas, en la hora en que nadie miraba. {P} sabía que si los descubrían lo perderían todo; aun así, volvió a la cita.","—Si alguien se entera… —empezó {X}. —Que se enteren —lo interrumpió {P}—. Estoy cansad{o} de fingir."],
+ secreto:["{P} guardaba un secreto que pesaba más que cualquier otra cosa en {L}. Cada vez que {X} le preguntaba si estaba bien, mentía un poquito más.","Una carta olvidada reveló la verdad: nada de lo que {P} creía saber sobre su pasado era cierto.","—Hay algo que no te he dicho —confesó {P}, con la voz rota—. Y no sé si podrás perdonarme."],
+ traicion:["La traición llegó de quien menos lo esperaba: {X} había sabido todo desde el principio. {P} sintió que el suelo desaparecía.","—Confié en ti —dijo {P}, y le dolió más lo que callaba que lo que decía.","Cuando por fin entendió por qué lo había hecho, {P} no supo si odiar a {X} o llorar con {X}."],
+ celos:["Ver a {X} reír con otra persona le apretó el pecho a {P}. No tenía derecho a sentir celos, y los sentía igual.","—¿Quién era? —preguntó {P}, intentando que no se notara el temblor en su voz. —Nadie importante —respondió {X}—. Nadie como tú.","Un tercero apareció en {L} con una sonrisa demasiado perfecta, y de pronto {P} y {X} tuvieron que decidir qué eran el uno para el otro."],
+ rescate:["Todo ocurrió en segundos: {X} cayó al vacío y {P} se lanzó tras su mano sin pensarlo. —¡Te tengo! —gritó—. ¡No te suelto!","{P} cargó con {X} a través de {L}, ignorando el dolor, el cansancio y la voz que le decía que se rindiera.","—Te dije que no te dejaría atrás —susurró {P} cuando {X} abrió los ojos."],
+ amigos:["{P} conocía a {X} desde siempre, y justo por eso le costó tanto entender que su risa había empezado a significar algo más.","Fue un abrazo cualquiera, de los de siempre, pero esta vez ninguno de los dos quiso soltarse primero.","—¿Y si lo arruinamos? —preguntó {P}. —Ya llevamos media vida juntos —dijo {X}—. No sé cómo podríamos arruinarlo más."],
+ falsa:["Fingir que eran pareja había sido idea de {X}. Lo difícil fue darse cuenta de que {P} ya no estaba fingiendo.","Frente a todos actuaban como enamorados; a solas, el silencio dolía, porque ninguno sabía dónde terminaba la actuación.","—Esto era solo un trato —recordó {X}. —Lo sé —dijo {P}, sin poder mirarlo a los ojos—. Pero ya no lo siento como un trato."],
+ reencuentro:["Pasaron años. Cuando {P} volvió a {L} y vio a {X} en la puerta, el tiempo se plegó sobre sí mismo.","—Pensé que no volverías —dijo {X}. —Yo también —admitió {P}—. Pero aquí estoy.","Lo que había quedado sin decir entre ellos seguía ahí, intacto, esperando."]};
+const PELIGRO=[
+ "El suelo tembló bajo sus pies y, por un segundo, {P} supo que no había vuelta atrás. Supo que {V} los había encontrado.",
+ "—¡Corre! —gritó {P}, y el eco de su propia voz le sonó ajeno. Detrás, los pasos se acercaban cada vez más rápido.",
+ "{P} se apoyó contra la pared, con el corazón golpeándole las costillas. Si se equivocaba una sola vez, todo habría terminado.",
+ "Las luces se apagaron de golpe. En la oscuridad de {L}, {P} escuchó una respiración que no era la suya.",
+ "Un mensaje sin firma lo cambió todo: «Sé lo que hiciste. Ven solo, o lo pagarás». {P} lo leyó tres veces, con las manos heladas.",
+ "El plan salió mal en el peor momento posible. {P} tuvo que decidir en un instante a quién salvar, y la decisión le quemó por dentro."];
+const EXTREMO=[
+ "{P} cayó de rodillas, sin aire, con la herida ardiéndole bajo la ropa. Todo lo que había construido se desmoronaba en silencio.",
+ "—No es justo —susurró {P}, y por primera vez se permitió llorar sin esconderse—. Hice todo lo que pude.",
+ "Perder a alguien en {L} dejó un vacío que nada llenaba. {P} se quedó mirando el lugar donde antes estaba, incapaz de aceptarlo.",
+ "{V} sonrió sin prisa. —Pensabas que tenías opciones —dijo—. Nunca las tuviste. Y {P} entendió que todo había sido una trampa desde el principio.",
+ "La culpa lo perseguía de noche. {P} cerraba los ojos y volvía a escuchar aquella frase que ya no podía retirar."];
+const AMOR_P=[
+ "{B} se acercó tanto que {P} pudo sentir su respiración. Ninguno se movió; el mundo entero cabía en ese espacio de un suspiro.",
+ "El beso llegó sin aviso, torpe al principio y luego cierto, como si los dos llevaran meses esperándolo. Cuando se separaron, {P} tenía el corazón desbocado.",
+ "—No deberíamos —murmuró {B}, sin soltarle la mano. —Lo sé —respondió {P}—, y aun así no quiero que te vayas.",
+ "{P} apoyó la frente contra la de {B} y cerró los ojos. Había peleado contra tantas cosas, y nada daba tanto miedo como lo que sentía ahora.",
+ "Los dedos de {B} rozaron su mejilla con una ternura que dolía. —Quédate conmigo —pidió—, aunque sea solo hoy.",
+ "Esa noche, bajo la luz de {L}, se dijeron todo lo que habían callado. Al final, la puerta se cerró y el resto quedó solo para ellos."];
+STAGE.prologo=["Nadie en {L} imaginaba que {t} cambiaría la vida de {P} para siempre.","Si alguien le hubiera dicho a {P} cómo terminaría todo, no lo habría creído. Pero eso aún estaba por ocurrir.","Hay secretos que pesan más que el mundo entero. {P} estaba a punto de descubrir el suyo."];
+STAGE.gancho=["Pero lo peor aún no había llegado.","Y entonces, desde la oscuridad, alguien pronunció su nombre.","{P} aún no lo sabía, pero esa decisión lo cambiaría todo.","Detrás de la puerta, algo se movió.","Lo que {P} leyó en la última línea le heló la sangre.","Y fue entonces cuando {V} hizo su jugada."];
+function buildQueue(st){
+  const c=st.ctx;
+  const tl=[];for(const t of (c.tropes||[]))if(TROPE[t])tl.push(...shuffle(TROPE[t].slice()));
+  const n=c.int==="extremo"?4:3;
+  const pl=c.int==="suave"?[]:shuffle(PELIGRO.slice()).slice(0,n).concat(c.int==="extremo"?shuffle(EXTREMO.slice()).slice(0,3):[]);
+  const ll=c.B?(c.rom==="apasionado"?shuffle(STAGE.amor.slice()).slice(0,2).concat(shuffle(AMOR_P.slice())):shuffle(STAGE.amor.slice())):[];
+  const q=[],L=Math.max(tl.length,pl.length,ll.length);
+  for(let i=0;i<L;i++)for(const l of [ll,tl,pl])if(l[i])q.push(l[i]);
+  return q;
+}
 function newCtx(gk,name,g){
   const G=GEN[gk];g=g||pick(["f","m"]);
   const ally=pick(G.aliado),ls=shuffle(G.lugar);
@@ -1512,10 +1565,13 @@ function stageText(st,key,withAt){
   return polish(fill((withAt&&Math.random()<.7?"{AT} ":"")+pick(STAGE[key]),{...st.ctx,AT:pick(G.atm)}));
 }
 function devText(st){
+  const c=st.ctx;if(!c.X)c.X=c.B||c.A;
   if(!st.dev){st.dev=shuffle(STAGE.desarrollo.map((_,i)=>i));st.di=0}
-  const G=GEN[st.ctx.gk],idx=st.di++,tpl=STAGE.desarrollo[st.dev[idx%st.dev.length]];
-  if(st.ctx.B&&idx%2===1)return polish(fill(pick(STAGE.amor),st.ctx));
-  return polish(fill((Math.random()<.6?"{AT} ":"")+tpl,{...st.ctx,AT:pick(G.atm)}));
+  if(!st.q)st.q=buildQueue(st);
+  const idx=st.di++;
+  if(st.q.length&&idx%3!==2)return polish(fill(st.q.shift(),c));
+  const G=GEN[c.gk],tpl=STAGE.desarrollo[st.dev[idx%st.dev.length]];
+  return polish(fill((Math.random()<.6?"{AT} ":"")+tpl,{...c,AT:pick(G.atm)}));
 }
 function endParts(st,parts){parts.push(stageText(st,"giro"),stageText(st,"climax",true));if(st.ctx.B)parts.push(loveEnd(st));parts.push(stageText(st,"final"));st.ended=true}
 const norm=s=>(s||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
@@ -1545,7 +1601,8 @@ function parseIdea(txt){
   const f=(nr.match(/\b(nina|chica|mujer|ella|princesa|senora|abuela|heroina|bruja|reina)\b/g)||[]).length;
   const mm=(nr.match(/\b(nino|chico|hombre|principe|abuelo|heroe|mago|rey|senor)\b/g)||[]).length;
   if(f>mm)res.g="f";else if(mm>f)res.g="m";
-  if(/\b(muy larga|larga|extensa|epica)\b/.test(nr))res.len="larga";
+  if(/\b(muy larga|extensa|epica)\b/.test(nr))res.len="epica";
+  else if(/\blarga\b/.test(nr))res.len="larga";
   else if(/\b(solo el comienzo|solo el inicio|solo el principio)\b/.test(nr))res.len="comienzo";
   else if(/\b(corta|breve|cortita)\b/.test(nr))res.len="corta";
   else if(/\b(media|mediana)\b/.test(nr))res.len="media";
@@ -1556,6 +1613,17 @@ function parseIdea(txt){
   else if(/\b(gay|gays|homosexual|dos (chicos|hombres|principes|reyes|magos)|el y el|pareja de hombres)\b/.test(nr))res.pair="gay";
   else if(/\b(hetero|heterosexual|chico y chica|nino y nina|nina y nino|hombre y mujer|ella y el|el y ella|principe y princesa)\b/.test(nr))res.pair="het";
   else if(/\b(bisexual|bi|pansexual)\b/.test(nr))res.pair="bi";
+  if(/\b(extrem\w*|muy intens\w*|brutal|desgarrador\w*|crud[ao])\b/.test(nr))res.int="extremo";
+  else if(/\b(intens\w*|dramatic\w*|fuerte|oscur\w*|angusti\w*)\b/.test(nr))res.int="intenso";
+  else if(/\b(suave|tranquil\w*|ligera|cozy)\b/.test(nr))res.int="suave";
+  if(/\b(apasionad\w*|sensual\w*|candente|ardiente|beso\w*)\b/.test(nr))res.rom="apasionado";
+  else if(/\b(tierno|tierna|dulce|inocente)\b/.test(nr))res.rom="tierno";
+  const tr=[];
+  if(/\b(enemigos|rivales)\b/.test(nr))tr.push("enemigos");if(/\bprohibid\w*/.test(nr))tr.push("prohibido");
+  if(/\bsecreto\b/.test(nr))tr.push("secreto");if(/\btraicion\w*|traicionad\w*/.test(nr))tr.push("traicion");
+  if(/\b(celos|triangulo)\b/.test(nr))tr.push("celos");if(/\brescat\w*/.test(nr))tr.push("rescate");
+  if(/\b(reencuentro|regres\w*)\b/.test(nr))tr.push("reencuentro");
+  if(tr.length)res.tropes=tr;
   return res;
 }
 function understood(o){
@@ -1566,44 +1634,67 @@ function understood(o){
   if(pr.len)bits.push(pr.len);
   if(pr.mood)bits.push("final "+pr.mood);
   if(pr.pair||o.pair)bits.push(PAIRN[o.pair||pr.pair]);
+  if(pr.int)bits.push("intensidad "+pr.int);if(pr.rom)bits.push("romance "+pr.rom);if(pr.tropes)bits.push(pr.tropes.length+" elemento(s) de trama");
   if((o.uni||"").trim()||pr.over.U)bits.push("fanfic de "+((o.uni||"").trim()||pr.over.U));
   const n=Object.keys(pr.over).length;if(n)bits.push(n+(n>1?" detalles":" detalle"));
   return bits;
 }
 const openingFrom=t=>{t=t.replace(/\s+/g," ").trim();if(!t)return "";if(!/[.!?…]$/.test(t))t+=".";return t[0].toUpperCase()+t.slice(1)};
-function buildStory(o0){
+function buildStory(o0,base){
   const pr=parseIdea(o0.idea||"");
   const pair=o0.pair||pr.pair||"";
   const uni=((o0.uni||"").trim()||pr.over.U||"").trim();
   const chars=((o0.chars||"").trim()||pr.over.C||"").split(/\s*(?:,|;|\sy\s)\s*/).map(x=>x.trim()).filter(Boolean);
   let g=o0.g||pr.g||null;if(pair==="gay")g="m";else if(pair==="les")g="f";
+  const int=o0.int||pr.int||"intenso",rom=o0.rom||pr.rom||"tierno";
+  const tropes=[...new Set([...(o0.tropes||[]),...(pr.tropes||[])])];
   const o={...o0,gk:pr.gk||o0.gk,name:(o0.name||"").trim()||chars[0]||pr.name||"",g,len:pr.len||o0.len};
   const st={ctx:newCtx(o.gk,o.name,o.g),opts:{...o0},ended:false,di:0,created:Date.now()};
   const ov={...pr.over};delete ov.U;delete ov.C;
+  if(base){
+    if(base.g===st.ctx.g&&!o.name&&base.P)st.ctx.P=base.P;
+    for(const k of ["L","L2","O","V","A","A1","W","t"]){if(base[k]==null)continue;if((k==="L"||k==="L2")&&base.U&&!uni)continue;st.ctx[k]=base[k]}
+  }
   Object.assign(st.ctx,ov);
   if(pr.mood)st.ctx.mood=pr.mood;
+  st.ctx.int=int;st.ctx.rom=rom;st.ctx.tropes=tropes;
   if(uni){st.ctx.U=uni;if(!ov.L)st.ctx.L="el mundo de "+uni;st.ctx.L2="otro rincón de "+uni;st.uni=uni}
   let ci=1;
   if(pair){
     const bg=pair==="gay"?"m":pair==="les"?"f":pair==="het"?(st.ctx.g==="f"?"m":"f"):pick(["f","m"]);
-    let bn=chars[ci];if(bn)ci++;else{do{bn=pick(bg==="f"?NAMES_F:NAMES_M)}while(bn===st.ctx.P)}
-    st.ctx.B=bn;st.ctx.bp=bg==="f"?"ella":"él";st.pair=pair;
+    const bp=bg==="f"?"ella":"él";
+    let bn=chars[ci];
+    if(bn)ci++;
+    else if(base&&base.B&&base.bp===bp)bn=base.B;
+    else{do{bn=pick(bg==="f"?NAMES_F:NAMES_M)}while(bn===st.ctx.P)}
+    st.ctx.B=bn;st.ctx.bp=bp;st.pair=pair;
   }
   if(chars[ci]&&!ov.A){st.ctx.A=chars[ci];st.ctx.A1=chars[ci];ci++}
   if(chars[ci]&&!ov.V){st.ctx.V=chars[ci];ci++}
+  st.ctx.X=st.ctx.B||st.ctx.A;
   st.dev=shuffle(STAGE.desarrollo.map((_,i)=>i));
   const parts=[];
   if(o0.useIdea&&pr.rest)parts.push(openingFrom(pr.rest));
+  if(int!=="suave")parts.push(polish(fill(pick(STAGE.prologo),st.ctx)));
   parts.push(stageText(st,"inicio"),stageText(st,"detonante"));
-  if(st.ctx.B)parts.push(polish(fill(pick(STAGE.amor),st.ctx)));
-  const n={comienzo:0,corta:1,media:3,larga:5}[o.len];
-  for(let i=0;i<(n==null?1:n);i++)parts.push(devText(st));
+  const n={comienzo:0,corta:2,media:5,larga:8,epica:12}[o.len];
+  for(let i=0;i<(n==null?3:n);i++)parts.push(devText(st));
   if(o.len!=="comienzo")endParts(st,parts);
-  st.title=polish(fill(pick(TITULOS.concat(GEN[o.gk].tit)),st.ctx));
-  st.text=parts.join("\n\n");return st;
+  const nCh={media:2,larga:3,epica:4}[o.len]||0;
+  if(nCh&&parts.length>=nCh*2){
+    const per=Math.ceil(parts.length/nCh),out=[];
+    for(let i=0;i<nCh;i++){
+      const grp=parts.slice(i*per,(i+1)*per);if(!grp.length)break;
+      out.push("Capítulo "+(i+1),...grp);
+      if(i<nCh-1)out.push(polish(fill(pick(STAGE.gancho),st.ctx)));
+    }
+    st.text=out.join("\n\n");
+  }else st.text=parts.join("\n\n");
+  st.title=polish(fill(pick(uni||o.name?TITULOS:TITULOS.concat(GEN[o.gk].tit)),st.ctx));
+  return st;
 }
 
-const ST={view:"create",cur:null,opts:{gk:"fantasia",name:"",g:null,len:"media"}};
+const ST={view:"create",cur:null,opts:{gk:"fantasia",name:"",g:null,len:"media",int:"intenso",rom:"tierno",tropes:[]}};
 const wc=t=>{t=(t||"").trim();return t?t.split(/\s+/).length:0};
 function stOpen(){$("#stories").hidden=false;document.documentElement.style.overflow="hidden";stRender()}
 function stClose(){stSync();ttsStop();$("#stories").hidden=true;document.documentElement.style.overflow=""}
@@ -1612,7 +1703,7 @@ function bindSeg(id,fn){const root=$("#"+id);root.onclick=e=>{const b=e.target.c
 const segHTML=(items,cur)=>items.map(([k,t])=>`<button data-v="${k}" aria-pressed="${cur===k}">${esc(t)}</button>`).join("");
 function stRender(){
   $("#stTabs").innerHTML=segHTML([["create","Crear"],["mine","Mis historias"],["perfil","Perfil"]],ST.view);
-  if(ST.view==="mine")renderMine();else if(ST.view==="perfil")renderPerfil();else if(ST.cur)renderEditor();else renderForm();
+  if(ST.view==="mine")renderMine();else if(ST.view==="perfil")renderPerfil();else if(ST.cur&&!ST.adj)renderEditor();else renderForm();
 }
 $("#stTabs").onclick=e=>{const b=e.target.closest("button");if(!b)return;stSync();ST.view=b.dataset.v;stRender()};
 $("#bStory").onclick=stOpen;$("#stBack").onclick=stClose;
@@ -1626,15 +1717,28 @@ function renderForm(){
     <div><div class="l">Género</div><div class="stseg" id="gGen">${segHTML(GENRES,o.gk)}</div></div>
     <div><label class="l" for="gName">Nombre del protagonista (opcional)</label><input type="text" id="gName" maxlength="30" value="${esc(o.name)}" placeholder="Si lo dejas vacío, elijo uno" autocomplete="off"></div>
     <div><div class="l">El protagonista es</div><div class="stseg" id="gGnd">${segHTML([["f","Ella"],["m","Él"],["","Al azar"]],o.g||"")}</div></div>
-    <div><div class="l">Pareja (opcional)</div><div class="stseg" id="gPair">${segHTML([["","Sin romance"],["het","Hetero"],["gay","Gay"],["les","Lésbica"],["bi","Bi / otra"]],o.pair||"")}</div>
-      <p class="hint">También lo reconozco si lo escribes arriba (“dos chicos”, “ella y ella”, “gay”, “hetero”…). En gay y lésbica, el protagonista y su pareja son del mismo género.</p></div>
+    <div><div class="l">Romance</div><div class="stseg" id="gRomOn">${segHTML([["0","Sin romance"],["1","Con romance"]],o.pair?"1":"0")}</div></div>
+    <div id="gRomBox"${o.pair?"":" hidden"}><div style="display:grid;gap:14px">
+      <div><div class="l">¿Quiénes forman la pareja?</div><div class="stseg" id="gPair">${segHTML([["het","Chico y chica"],["gay","Chico y chico"],["les","Chica y chica"],["bi","Otra combinación"]],o.pair||"het")}</div>
+        <p class="hint">También lo reconozco si lo escribes arriba (“dos chicos”, “ella y ella”…). En chico y chico o chica y chica, el protagonista y su pareja son del mismo género.</p></div>
+      <div><div class="l">Cómo es el romance</div><div class="stseg" id="gRT">${TROPES.filter(t=>ROMT.includes(t[0])).map(([k,t])=>`<button data-v="${k}" aria-pressed="${(o.tropes||[]).includes(k)}">${t}</button>`).join("")}</div>
+        <p class="hint">Puedes elegir varios o ninguno.</p></div>
+      <div><div class="l">Qué tan intenso</div><div class="stseg" id="gRom">${segHTML([["tierno","Tierno"],["apasionado","Apasionado"]],o.rom||"tierno")}</div>
+        <p class="hint">Tierno: miradas, abrazos y un primer beso. Apasionado: tensión, cercanía y besos. Las escenas íntimas se cortan antes de ser explícitas, y los personajes del romance se consideran adultos (18+).</p></div>
+    </div></div>
     <div><label class="l" for="gUni">Saga, película, serie o universo (opcional)</label><input type="text" id="gUni" maxlength="60" value="${esc(o.uni||"")}" autocomplete="off"></div>
     <div><label class="l" for="gChars">Personajes (separados por coma)</label><input type="text" id="gChars" maxlength="120" value="${esc(o.chars||"")}" autocomplete="off">
       <p class="hint">Orden: protagonista, pareja (si elegiste una), aliado y villano. Es un fanfic no oficial: la app no trae textos de esas obras, solo usa los nombres que tú escribas.</p></div>
-    <div><div class="l">Extensión</div><div class="stseg" id="gLen">${segHTML([["comienzo","Solo el comienzo"],["corta","Corta"],["media","Media"],["larga","Larga"]],o.len)}</div></div>
-    <div class="row"><button class="btn primary" id="gMake">Crear historia</button><button class="btn" id="gRand">Sorpréndeme</button><button class="btn" id="gBlank">Escribir desde cero</button></div>
+    <div><div class="l">Intensidad de la historia</div><div class="stseg" id="gInt">${segHTML([["suave","Suave"],["intenso","Intensa"],["extremo","Extrema"]],o.int||"intenso")}</div>
+      <p class="hint">Suave: tranquila, sin peligro. Intensa: tensión, peligro y giros. Extrema: pérdidas, dolor y situaciones al límite.</p></div>
+    <div><div class="l">Elementos de la trama (puedes elegir varios)</div><div class="stseg" id="gTro">${TROPES.filter(t=>!ROMT.includes(t[0])).map(([k,t])=>`<button data-v="${k}" aria-pressed="${(o.tropes||[]).includes(k)}">${t}</button>`).join("")}</div></div>
+    <div><div class="l">Extensión</div><div class="stseg" id="gLen">${segHTML([["comienzo","Solo el comienzo"],["corta","Corta"],["media","Media"],["larga","Larga"],["epica","Muy larga"]],o.len)}</div></div>
+    <div class="row"${ST.adj?" hidden":""}><button class="btn primary" id="gMake">Crear historia</button><button class="btn" id="gRand">Sorpréndeme</button><button class="btn" id="gBlank">Escribir desde cero</button></div>
+    <div class="row" id="adjRow"${ST.adj?"":" hidden"}><button class="btn primary" id="aApply">Aplicar a mi historia</button><button class="btn" id="aRedo">Rehacer desde cero</button><button class="btn" id="aCancel">Cancelar</button></div>${ST.adj?'<p class="hint">Estás cambiando los ajustes de tu historia. “Aplicar” conserva lo escrito, cambia los nombres anteriores por los nuevos y lo que sigas escribiendo usará los nuevos ajustes. “Rehacer” genera una historia nueva.</p>':""}
     <p class="hint">Las historias se arman con plantillas dentro de la app, sin internet y sin límite. Puedes crear todas las que quieras, editar el texto a tu gusto, seguirlas escena por escena y guardarlas.</p></div>`;
-  bindSeg("gGen",v=>o.gk=v);bindSeg("gGnd",v=>o.g=v||null);bindSeg("gLen",v=>o.len=v);bindSeg("gPair",v=>o.pair=v||"");
+  bindSeg("gGen",v=>o.gk=v);bindSeg("gGnd",v=>o.g=v||null);bindSeg("gLen",v=>o.len=v);bindSeg("gPair",v=>o.pair=v);bindSeg("gRomOn",v=>{o.pair=v==="1"?(o.pair||"het"):"";$("#gRomBox").hidden=v!=="1"});bindSeg("gInt",v=>o.int=v);bindSeg("gRom",v=>o.rom=v);
+  const tro=e=>{const b=e.target.closest("button");if(!b)return;o.tropes=o.tropes||[];const k=b.dataset.v,i=o.tropes.indexOf(k);if(i>=0)o.tropes.splice(i,1);else o.tropes.push(k);b.setAttribute("aria-pressed",String(i<0))};
+  $("#gTro").onclick=tro;$("#gRT").onclick=tro;
   $("#gUni").oninput=e=>{o.uni=e.target.value};$("#gChars").oninput=e=>{o.chars=e.target.value};
   $("#gName").oninput=e=>{o.name=e.target.value};
   $("#gIdea").oninput=e=>{o.idea=e.target.value};
@@ -1644,8 +1748,21 @@ function renderForm(){
     if((o.idea||"").trim()){const b=understood(o);
       toast(b.length?"Entendí: "+b.join(" · "):"No reconocí palabras clave; usé tus ajustes. Prueba “Empezar la historia con mi texto”.")}
   };
-  $("#gRand").onclick=()=>{ST.cur=buildStory({gk:pick(GENRES)[0],name:"",g:null,len:pick(["corta","media","larga"]),idea:"",useIdea:false});renderEditor()};
+  $("#gRand").onclick=()=>{ST.cur=buildStory({gk:pick(GENRES)[0],name:"",g:null,len:pick(["corta","media","larga"]),idea:"",useIdea:false,tropes:shuffle(TROPES.map(x=>x[0])).slice(0,2),int:pick(["suave","intenso","extremo"])});renderEditor()};
+  $("#aCancel").onclick=()=>{ST.adj=false;renderEditor()};
+  $("#aApply").onclick=()=>applyAdj(o);
+  armed($("#aRedo"),"¿Reemplazar todo el texto?",()=>{const n=buildStory({...o});n.id=ST.cur.id;ST.adj=false;ST.cur=n;renderEditor()});
   $("#gBlank").onclick=()=>{ST.cur={title:"",text:"",ended:true};renderEditor()};
+}
+function applyAdj(o){
+  const c=ST.cur,old={...c.ctx};
+  const n=buildStory({...o,len:"comienzo"},old);
+  let t=c.text,ti=c.title||"";
+  for(const k of ["P","B","A","V","L","L2"]){
+    if(old[k]&&n.ctx[k]&&old[k]!==n.ctx[k]){t=t.split(old[k]).join(n.ctx[k]);ti=ti.split(old[k]).join(n.ctx[k])}
+  }
+  c.text=t;c.title=ti;c.ctx=n.ctx;c.opts={...o};c.dev=n.dev;c.q=null;c.di=0;c.ended=false;c.uni=n.uni||null;c.pair=n.pair||null;
+  ST.adj=false;renderEditor();toast("Ajustes aplicados");
 }
 function growText(){const t=$("#eText");if(!t)return;t.style.height="auto";t.style.height=Math.max(t.scrollHeight+6,Math.round(innerHeight*.5))+"px";const c=$("#eCount");if(c)c.textContent=wc(t.value)+" palabras"}
 function armed(btn,label,fn){
@@ -1659,7 +1776,7 @@ function renderEditor(){
     <textarea id="eText" class="stText" placeholder="Escribe tu historia aquí">${esc(c.text||"")}</textarea>
     <div class="stbar">
       ${gen?`<button class="btn" id="eMore"${c.ended?" disabled":""}>Seguir</button><button class="btn" id="eEnd"${c.ended?" disabled":""}>Terminar</button>`:""}
-      ${gen&&c.opts?`<button class="btn" id="eAgain">Otra versión</button>`:""}
+      ${gen&&c.opts?`<button class="btn" id="eAgain">Otra versión</button><button class="btn" id="eAdj">Cambiar ajustes</button>`:""}
       <button class="btn" id="eListen">Escuchar</button><span class="grow"></span><span class="hint" id="eCount"></span>
       <button class="btn" id="eCopy">Copiar</button><button class="btn" id="eShare">Compartir</button><button class="btn primary" id="eSave">Guardar</button><button class="btn" id="eNew">Nueva</button>
     </div></div>`;
@@ -1678,12 +1795,13 @@ function renderEditor(){
   $("#eCopy").onclick=()=>{stSync();const txt=(c.title?c.title+"\n\n":"")+c.text;
     const fb=()=>{t.focus();t.select();toast("Selecciona y copia el texto")};
     try{navigator.clipboard.writeText(txt).then(()=>toast("Copiado"),fb)}catch(e){fb()}};
+  if($("#eAdj"))$("#eAdj").onclick=()=>{stSync();ST.opts={...c.opts,tropes:[...(c.opts.tropes||[])]};ST.adj=true;renderForm()};
   $("#eShare").onclick=()=>{stSync();shareStory(c)};
   $("#eSave").onclick=async()=>{
     stSync();
     if(!c.text.trim()&&!c.title.trim()){toast("Escribe algo antes de guardar");return}
     const rec={title:c.title.trim()||"Historia sin título",text:c.text,updated:Date.now(),created:c.created||Date.now(),
-      uni:c.uni||null,by:c.by||null,pair:c.pair||null,ctx:c.ctx||null,dev:c.dev||null,di:c.di||0,ended:!!c.ended,opts:c.opts||null};
+      q:c.q||null,uni:c.uni||null,by:c.by||null,pair:c.pair||null,ctx:c.ctx||null,dev:c.dev||null,di:c.di||0,ended:!!c.ended,opts:c.opts||null};
     if(c.id)rec.id=c.id;
     try{rec.id=await store.put("stories",rec);c.id=rec.id;c.created=rec.created;toast("Historia guardada")}catch(e){toast("No se pudo guardar")}
   };
@@ -1692,6 +1810,29 @@ function renderEditor(){
   const origClick=nb.onclick;
   nb.onclick=()=>{stSync();if(c.id||!c.text.trim()){ST.cur=null;renderForm()}else origClick()};
 }
+/* ---------- color de la app ---------- */
+const PALS=[["morado","Morado",268],["verde","Verde",150],["azul","Azul",215],["amarillo","Amarillo",44],["rosa","Rosa",330]];
+const PTOK=["--bg","--surface","--fg","--muted","--line","--accent","--accent-fg","--wall1","--wall2","--plank1","--plank2","--onwall","--onwall2"];
+function getPal(){try{return localStorage.getItem("bib_color")||"morado"}catch(e){return "morado"}}
+function setPal(k){try{localStorage.setItem("bib_color",k)}catch(e){}applyPal()}
+function isDarkUI(){const t=document.documentElement.dataset.theme;return t==="dark"||(t!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches)}
+function applyPal(){
+  const k=getPal(),st=document.documentElement.style,p=PALS.find(x=>x[0]===k),d=isDarkUI();
+  PTOK.forEach(t=>st.removeProperty(t));
+  let tc=d?"#a07cf0":"#6d3fc0";
+  if(p&&k!=="morado"){
+    const h=p[2],y=k==="amarillo";
+    const v=d?{"--bg":`hsl(${h} 32% 9%)`,"--surface":`hsl(${h} 28% 14%)`,"--fg":`hsl(${h} 30% 93%)`,"--muted":`hsl(${h} 16% 68%)`,"--line":`hsl(${h} 24% 23%)`,"--accent":`hsl(${h} ${y?90:65}% ${y?56:66}%)`,"--accent-fg":`hsl(${h} 60% 10%)`}
+      :{"--bg":`hsl(${h} 42% 94%)`,"--surface":"#ffffff","--fg":`hsl(${h} 38% 12%)`,"--muted":`hsl(${h} 18% 38%)`,"--line":`hsl(${h} 34% 85%)`,"--accent":y?`hsl(${h} 95% 52%)`:`hsl(${h} 58% 40%)`,"--accent-fg":y?"#2b2000":"#ffffff"};
+    Object.assign(v,{"--wall1":`hsl(${h} 42% 22%)`,"--wall2":`hsl(${h} 48% 14%)`,"--plank1":`hsl(${h} 50% 66%)`,"--plank2":`hsl(${h} 38% 40%)`,"--onwall":`hsl(${h} 60% 95%)`,"--onwall2":`hsl(${h} 35% 80%)`});
+    for(const t in v)st.setProperty(t,v[t]);tc=v["--accent"];
+  }
+  try{const m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content",tc)}catch(e){}
+}
+try{matchMedia("(prefers-color-scheme: dark)").addEventListener("change",applyPal)}catch(e){}
+function palDots(){const cur=getPal();return PALS.map(([k,n,h])=>`<button class="pdot" data-pal="${k}" aria-pressed="${k===cur}" aria-label="${n}"><i style="background:hsl(${h} 60% 45%)"></i><span>${n}</span></button>`).join("")}
+function bindPal(root){root.querySelectorAll("[data-pal]").forEach(b=>b.onclick=()=>{setPal(b.dataset.pal);root.querySelectorAll("[data-pal]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)))})}
+function colorSheet(){openSheet(`<h3>Color de la app</h3><div class="pals">${palDots()}</div><div class="hint">El morado es el color original. Tu elección se guarda en este dispositivo.</div><div class="row"><span class="grow"></span><button class="btn" id="cClose">Cerrar</button></div>`,root=>{$("#cClose").onclick=closeSheet;bindPal(root)})}
 /* ---------- perfil ---------- */
 let PROF_MEM=null;
 function getProf(){
@@ -1710,8 +1851,10 @@ async function renderPerfil(){
       <input type="text" id="pfCustom" maxlength="4" placeholder="…o escribe otro emoji" style="margin-top:8px;max-width:220px" autocomplete="off"></div>
     <div><label class="l" for="pfBio">Sobre ti</label><textarea id="pfBio" maxlength="160" class="stIdea" placeholder="Lo que quieras contar: qué lees, qué escribes…">${esc(p.bio||"")}</textarea></div>
     <div class="pfstats"><div><b>${list.length}</b>historias</div><div><b>${words}</b>palabras</div><div><b>${(typeof books!=="undefined"?books.length:0)}</b>libros</div></div>
+    <div><div class="l">Color de la app</div><div class="pals" id="pfPals">${palDots()}</div></div>
     <div class="row"><button class="btn primary" id="pfSave">Guardar perfil</button></div>
     <p class="hint">Tu perfil se guarda en este dispositivo y aparece como autor al compartir una historia. Publicarlas en una galería para otros usuarios necesita un servidor con cuentas; esa parte todavía no está en la app.</p></div>`;
+  bindPal($("#pfPals"));
   const cur={...p};
   const setE=e=>{cur.emoji=e;$("#pfAv").textContent=e;$("#pfEm").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.e===e)))};
   $("#pfEm").onclick=e=>{const b=e.target.closest("button");if(b)setE(b.dataset.e)};
@@ -1765,7 +1908,7 @@ async function renderMine(){
 
 /* ------------------------------------------------------------------ arranque */
 (async function init(){
-  render();
+  applyPal();render();
   try{await IDB.open();store=IDB}
   catch(e){store=MEM;const n=$('#notice');n.hidden=false;n.textContent='Este navegador bloquea el almacenamiento. Puedes usar la biblioteca, pero los libros se perderán al cerrar la página.'}
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
