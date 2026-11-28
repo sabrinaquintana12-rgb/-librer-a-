@@ -1620,7 +1620,7 @@ function renderForm(){
   const o=ST.opts;
   $("#stBody").innerHTML=`<div class="stcard">
     <div><label class="l" for="gIdea">Cuéntame cómo la quieres (opcional)</label>
-      <textarea id="gIdea" class="stIdea" maxlength="800" placeholder="Ej.: Una historia de terror con una niña llamada Ana, corta. lugar: la casa de mi abuela. quiere: encontrar a su gato.">${esc(o.idea||"")}</textarea>
+      <textarea id="gIdea" class="stIdea" maxlength="800">${esc(o.idea||"")}</textarea>
       <label class="chkrow"><input type="checkbox" id="gUse"${o.useIdea?" checked":""}> Empezar la historia con mi texto</label>
       <p class="hint">Reconozco palabras como el género (miedo, espacio, amor…), “llamada Ana”, niña o niño, y corta o larga. Para decidir más cosas, escribe al final: lugar:, objeto:, villano:, aliado: o quiere: (quiere empieza con un verbo, por ejemplo “encontrar a su gato”).</p></div>
     <div><div class="l">Género</div><div class="stseg" id="gGen">${segHTML(GENRES,o.gk)}</div></div>
@@ -1628,8 +1628,8 @@ function renderForm(){
     <div><div class="l">El protagonista es</div><div class="stseg" id="gGnd">${segHTML([["f","Ella"],["m","Él"],["","Al azar"]],o.g||"")}</div></div>
     <div><div class="l">Pareja (opcional)</div><div class="stseg" id="gPair">${segHTML([["","Sin romance"],["het","Hetero"],["gay","Gay"],["les","Lésbica"],["bi","Bi / otra"]],o.pair||"")}</div>
       <p class="hint">También lo reconozco si lo escribes arriba (“dos chicos”, “ella y ella”, “gay”, “hetero”…). En gay y lésbica, el protagonista y su pareja son del mismo género.</p></div>
-    <div><label class="l" for="gUni">Saga, película, serie o universo (opcional)</label><input type="text" id="gUni" maxlength="60" value="${esc(o.uni||"")}" placeholder="Ej.: Marvel, Harry Potter, Los juegos del hambre" autocomplete="off"></div>
-    <div><label class="l" for="gChars">Personajes (separados por coma)</label><input type="text" id="gChars" maxlength="120" value="${esc(o.chars||"")}" placeholder="Ej.: Tony Stark, Peter Parker, Thanos" autocomplete="off">
+    <div><label class="l" for="gUni">Saga, película, serie o universo (opcional)</label><input type="text" id="gUni" maxlength="60" value="${esc(o.uni||"")}" autocomplete="off"></div>
+    <div><label class="l" for="gChars">Personajes (separados por coma)</label><input type="text" id="gChars" maxlength="120" value="${esc(o.chars||"")}" autocomplete="off">
       <p class="hint">Orden: protagonista, pareja (si elegiste una), aliado y villano. Es un fanfic no oficial: la app no trae textos de esas obras, solo usa los nombres que tú escribas.</p></div>
     <div><div class="l">Extensión</div><div class="stseg" id="gLen">${segHTML([["comienzo","Solo el comienzo"],["corta","Corta"],["media","Media"],["larga","Larga"]],o.len)}</div></div>
     <div class="row"><button class="btn primary" id="gMake">Crear historia</button><button class="btn" id="gRand">Sorpréndeme</button><button class="btn" id="gBlank">Escribir desde cero</button></div>
@@ -1705,7 +1705,7 @@ async function renderPerfil(){
   const words=list.reduce((n,x)=>n+wc(x.text),0);
   $("#stBody").innerHTML=`<div class="stcard">
     <div class="pfrow"><div class="pfav" id="pfAv">${esc(p.emoji||"📚")}</div>
-      <div style="flex:1;min-width:0"><label class="l" for="pfName">Tu nombre o seudónimo</label><input type="text" id="pfName" maxlength="30" value="${esc(p.name)}" placeholder="Ej.: Luna Escritora" autocomplete="off"></div></div>
+      <div style="flex:1;min-width:0"><label class="l" for="pfName">Tu nombre o seudónimo</label><input type="text" id="pfName" maxlength="30" value="${esc(p.name)}" autocomplete="off"></div></div>
     <div><div class="l">Tu avatar</div><div class="pfem" id="pfEm">${PF_EMO.map(e=>`<button data-e="${e}" aria-pressed="${e===p.emoji}">${e}</button>`).join("")}</div>
       <input type="text" id="pfCustom" maxlength="4" placeholder="…o escribe otro emoji" style="margin-top:8px;max-width:220px" autocomplete="off"></div>
     <div><label class="l" for="pfBio">Sobre ti</label><textarea id="pfBio" maxlength="160" class="stIdea" placeholder="Lo que quieras contar: qué lees, qué escribes…">${esc(p.bio||"")}</textarea></div>
