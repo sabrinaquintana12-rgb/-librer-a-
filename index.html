@@ -204,6 +204,12 @@ body.dragging{-webkit-user-select:none;user-select:none;cursor:grabbing}
 .st-top{position:sticky;top:0;z-index:2;background:var(--bg);display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-block:calc(8px + env(safe-area-inset-top,0px)) 8px;padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));border-bottom:1px solid var(--line)}
 .st-top h2{font:600 22px var(--font-display);margin:0;flex:1;min-width:0}
 .st-body{max-width:760px;margin:0 auto;padding-block:16px calc(40px + env(safe-area-inset-bottom,0px));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+html{background:var(--bg)}
+.wn{font-size:12px;color:var(--muted);opacity:.8;margin-top:6px}
+.wn summary{cursor:pointer;list-style:none;display:inline-block;width:20px;height:20px;line-height:18px;text-align:center;border:1px solid var(--line);border-radius:50%;font-size:12px}
+.wn summary::-webkit-details-marker{display:none}
+.wn[open] summary{background:var(--surface)}
+.wn span{display:block;margin-top:6px}
 .pals{display:flex;gap:10px;flex-wrap:wrap}
 .pdot{display:grid;gap:6px;justify-items:center;padding:8px 10px;border-radius:14px;border:1px solid var(--line);background:var(--surface);min-width:74px}
 .pdot i{width:34px;height:34px;border-radius:50%;display:block}
@@ -264,6 +270,8 @@ body.dragging{-webkit-user-select:none;user-select:none;cursor:grabbing}
       <h1>Mi Biblioteca</h1>
       <button class="ibtn" id="bStory" aria-label="Historias"></button>
       <button class="ibtn" id="bSearch" aria-label="Buscar"></button>
+      <button class="ibtn" id="bStor" aria-label="Almacenamiento"></button>
+      <button class="ibtn" id="bColor" aria-label="Color de la app"></button>
       <button class="ibtn" id="bSort" aria-label="Ordenar"></button>
       <button class="btn primary" id="bAdd" style="display:flex;gap:6px;align-items:center"></button>
     </div>
@@ -337,6 +345,8 @@ const hue=s=>{let h=0;for(const ch of String(s))h=(h*31+ch.charCodeAt(0))%360;re
 const COLORS={yellow:'#ffd54a',green:'#8bd17c',blue:'#7fb6ff',pink:'#ff9fc2'};
 const ICON={
   plus:'<path d="M12 5v14M5 12h14"/>',
+  palette:'<circle cx="13.5" cy="6.5" r="1"/><circle cx="17.5" cy="10.5" r="1"/><circle cx="8.5" cy="7.5" r="1"/><circle cx="6.5" cy="12.5" r="1"/><path d="M12 2a10 10 0 1 0 0 20c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.4A4.7 4.7 0 0 0 22 11c0-5-4.5-9-10-9z"/>',
+  drive:'<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.7 4 3 9 3s9-1.3 9-3V5"/><path d="M3 12c0 1.7 4 3 9 3s9-1.3 9-3"/>',
   search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
   sort:'<path d="M4 7h16M7 12h10M10 17h4"/>',
   back:'<path d="m15 5-7 7 7 7"/>',
@@ -404,6 +414,7 @@ const saveBook=b=>store.put('books',b);
 
 function visible(){
   let l=books.filter(b=>{
+    if(filter.type==='all'&&b.hideMain&&(b.shelves||[]).length)return false;
     if(filter.type==='shelf'&&!(b.shelves||[]).includes(filter.id))return false;
     if(filter.type==='reading'&&!(b.progress>0&&b.progress<99.5))return false;
     if(filter.type==='new'&&b.progress>0)return false;
@@ -421,12 +432,12 @@ function renderChips(){
   const chip=(key,label,count,on)=>`<button class="chip" data-chip="${key}" aria-pressed="${on}">${esc(label)}<span class="n">${count}</span></button>`;
   const cur=filter.type==='shelf'?'shelf:'+filter.id:filter.type;
   $('#chips').innerHTML=
-    chip('all','Todos',books.length,cur==='all')+
+    chip('all','Todos',books.filter(b=>!(b.hideMain&&(b.shelves||[]).length)).length,cur==='all')+
     chip('reading','Leyendo',n(b=>b.progress>0&&b.progress<99.5),cur==='reading')+
     chip('new','Sin empezar',n(b=>!b.progress),cur==='new')+
     chip('done','Terminados',n(b=>b.progress>=99.5),cur==='done')+
     shelves.map(s=>chip('shelf:'+s.id,s.name,n(b=>(b.shelves||[]).includes(s.id)),cur==='shelf:'+s.id)).join('')+
-    `<button class="chip ghost" data-chip="newshelf">+ Estantería</button><button class="chip ghost" data-chip="storage">Almacenamiento</button><button class="chip ghost" data-chip="color">Color</button>`;
+    `<button class="chip ghost" data-chip="newshelf">+ Estantería</button>`;
 }
 /* estantería */
 function shelfMetrics(){
@@ -459,7 +470,7 @@ function render(){
   renderChips();
   const sb=$('#shelfBar');
   if(filter.type==='shelf'){const s=shelves.find(x=>x.id===filter.id);
-    if(s){sb.hidden=false;sb.innerHTML=`<span>Estantería <b>${esc(s.name)}</b></span><span class="sp"></span><button class="btn sm" data-sh="ren">Renombrar</button><button class="btn sm danger" data-sh="del">Eliminar</button>`}else{filter={type:'all',id:null};sb.hidden=true}
+    if(s){sb.hidden=false;sb.innerHTML=`<span>Estantería <b>${esc(s.name)}</b></span><span class="sp"></span><button class="btn sm" data-sh="hide">${books.filter(b=>(b.shelves||[]).includes(s.id)).every(b=>b.hideMain)&&books.some(b=>(b.shelves||[]).includes(s.id))?"Mostrar en Principal":"Quitar de Principal"}</button><button class="btn sm" data-sh="ren">Renombrar</button><button class="btn sm danger" data-sh="del">Eliminar</button>`}else{filter={type:'all',id:null};sb.hidden=true}
   }else sb.hidden=true;
   const l=visible(),g=$('#grid');
   if(!l.length){
@@ -513,12 +524,14 @@ function detailSheet(id){
     <div><label class="l">Estanterías</label><div style="display:grid;gap:8px">${shelves.length
       ?shelves.map(s=>`<button class="opt" role="checkbox" aria-checked="${(b.shelves||[]).includes(s.id)}" data-sh="${s.id}"><span class="box">${ico('check')}</span>${esc(s.name)}</button>`).join('')
       :'<span class="hint">Aún no tienes estanterías. Crea una con “+ Estantería” en la lista de filtros.</span>'}</div></div>
+    ${shelves.length?`<div><button class="opt" role="checkbox" aria-checked="${!b.hideMain}" id="dMain"><span class="box">${ico('check')}</span>Mostrar también en la página principal</button><span class="hint">Si lo desmarcas y el libro está en una estantería, solo lo verás ahí.</span></div>`:''}
     <div><label class="l" for="dN">Notas del libro</label><textarea id="dN" rows="3" maxlength="4000" placeholder="Apuntes generales sobre este libro">${esc(b.notes||'')}</textarea></div>
     <div class="row"><button class="btn danger" id="dDel">Eliminar libro</button><span class="grow"></span><button class="btn" id="dX">Cerrar</button><button class="btn primary" id="dOk">Guardar</button></div>
     <div class="hint">${esc(b.original||'')} · ${b.pages?b.pages+' págs. · ':''}${Math.round(b.progress||0)} % leído</div>`,
   root=>{
     root.querySelectorAll('[data-sh]').forEach(x=>x.onclick=()=>x.setAttribute('aria-checked',x.getAttribute('aria-checked')==='true'?'false':'true'));
     $('#dX').onclick=closeSheet;
+    if($('#dMain'))$('#dMain').onclick=e=>{const x=e.currentTarget;x.setAttribute('aria-checked',x.getAttribute('aria-checked')==='true'?'false':'true')};
     $('#dUp').onclick=()=>pickCover(id);
     if($('#dFp'))$('#dFp').onclick=async()=>{try{toast('Creando portada…');await makePdfCoverFor(b);toast('Portada creada');detailSheet(id);render()}catch(e){toast('No se pudo leer la página 1')}};
     if($('#dRm'))$('#dRm').onclick=async()=>{b.cover=null;b.noAuto=true;await saveBook(b);detailSheet(id);render()};
@@ -530,6 +543,7 @@ function detailSheet(id){
     $('#dOk').onclick=async()=>{
       const t=$('#dT').value.trim();if(t)b.title=t;b.author=$('#dA').value.trim();b.notes=$('#dN').value.trim();
       b.shelves=[...root.querySelectorAll('[data-sh][aria-checked="true"]')].map(x=>+x.dataset.sh);
+      b.hideMain=$('#dMain')?$('#dMain').getAttribute('aria-checked')==='false':false;if(!b.shelves.length)b.hideMain=false;
       await saveBook(b);closeSheet();render()};
   });
 }
@@ -564,11 +578,11 @@ async function storageSheet(){
 }
 /* ------------------------------------------------------------------ eventos de la biblioteca */
 $('#bAdd').innerHTML=ico('plus')+'<span>Agregar</span>';
-$('#bSearch').innerHTML=ico('search');$('#bStory').innerHTML=ico('pen');$('#stBack').innerHTML=ico('back');$('#bSort').innerHTML=ico('sort');
+$('#bSearch').innerHTML=ico('search');$('#bStory').innerHTML=ico('pen');$('#stBack').innerHTML=ico('back');$('#bSort').innerHTML=ico('sort');$('#bStor').innerHTML=ico('drive');$('#bColor').innerHTML=ico('palette');
 $('#bAdd').onclick=()=>$('#fileIn').click();
 $('#bSearch').onclick=()=>{const r=$('#searchRow');r.hidden=!r.hidden;if(!r.hidden)$('#q').focus();else{query='';$('#q').value='';render()}};
 $('#q').oninput=e=>{query=e.target.value.trim().toLowerCase();render()};
-$('#bSort').onclick=sortSheet;
+$('#bSort').onclick=sortSheet;$('#bStor').onclick=storageSheet;$('#bColor').onclick=colorSheet;
 $('#fileIn').onchange=e=>{const f=[...e.target.files];e.target.value='';addFiles(f)};
 $('#chips').onclick=e=>{
   const c=e.target.closest('[data-chip]');if(!c)return;const k=c.dataset.chip;
@@ -579,6 +593,7 @@ $('#chips').onclick=e=>{
 };
 $('#shelfBar').onclick=async e=>{
   const a=e.target.closest('[data-sh]');if(!a)return;
+  if(a.dataset.sh==='hide'){const ids=books.filter(b=>(b.shelves||[]).includes(filter.id));const hid=ids.length&&ids.every(b=>b.hideMain);for(const b of ids){b.hideMain=!hid;await saveBook(b)}render();toast(hid?'Vuelven a verse en Principal':'Ahora solo se ven en esta estantería');return}
   if(a.dataset.sh==='ren')shelfSheet(filter.id);
   else{
     const s=shelves.find(x=>x.id===filter.id);if(!s)return;
@@ -835,7 +850,9 @@ function buildViewMenu(){
   const m=$('#vmenu');
   const seg=(items,cur)=>`<div class="seg">${items.map(([k,t])=>`<button data-k="${k}" aria-pressed="${cur===k}">${t}</button>`).join('')}</div>`;
   let h=`<div><div class="l">Brillo</div><input type="range" id="briR" min="15" max="100" value="${R.bri}" aria-label="Brillo del libro"></div>
-    <div><div class="l">Fondo</div>${seg([['light','Claro'],['sepia','Sepia'],['dark','Oscuro']],R.theme)}</div>`;
+    <div><div class="l">Fondo</div>${seg([['light','Claro'],['sepia','Sepia'],['dark','Oscuro']],R.theme)}</div>
+    <div><div class="l">Pasar de página</div>${seg([['t:both','Tocar y deslizar'],['t:tap','Tocar'],['t:swipe','Deslizar']],'t:'+turnMode())}</div>
+    <div><div class="l">Efecto al pasar</div>${seg([['f:slide','Deslizar'],['f:none','Ninguno']],'f:'+lsGet('fx','slide'))}</div>`;
   if(R.kind==='pdf')h+=`<div><div class="l">Zoom</div><div class="seg"><button data-z="out">−</button><button data-z="fit">Ajustar</button><button data-z="in">+</button></div></div>
     <div><div class="l">Páginas por vista</div>${seg([['auto','Auto'],['one','1'],['two','2']],R.eng?R.eng.spreadMode():'auto')}</div>`;
   else h+=`<div><div class="l">Tamaño de letra</div><div class="seg"><button data-f="-">A−</button><button data-f="+">A+</button></div></div>`;
@@ -845,7 +862,9 @@ function buildViewMenu(){
   const bs=$('#briR');bs.oninput=()=>{R.bri=+bs.value;lsSet('bri',String(R.bri));applyBri()};
   m.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{
     const k=b.dataset.k;
-    if(['light','sepia','dark'].includes(k)){R.theme=k;lsSet('rt',k);rd.dataset.rt=k;R.eng&&R.eng.onTheme&&R.eng.onTheme()}
+    if(k.startsWith('t:'))lsSet('turn',k.slice(2));
+    else if(k.startsWith('f:'))lsSet('fx',k.slice(2));
+    else if(['light','sepia','dark'].includes(k)){R.theme=k;lsSet('rt',k);rd.dataset.rt=k;R.eng&&R.eng.onTheme&&R.eng.onTheme()}
     else R.eng.setSpread(k);
     buildViewMenu()});
   m.querySelectorAll('[data-z]').forEach(b=>b.onclick=()=>R.eng.zoom(b.dataset.z));
@@ -1117,11 +1136,21 @@ addEventListener('keydown',e=>{
 });
 addEventListener('resize',()=>{if(R.open&&R.eng&&R.eng.onResize){clearTimeout(R.rz);R.rz=setTimeout(()=>R.eng.onResize(),200)}});
 
+const turnMode=()=>lsGet('turn','both');
+function flip(host,dir,fn){
+  if(lsGet('fx','slide')==='none'||!host||!host.animate)return fn();
+  try{
+    host.animate([{transform:'translateX(0)',opacity:1},{transform:`translateX(${-dir*48}px)`,opacity:0}],{duration:100,easing:'ease-in'}).onfinish=()=>{
+      Promise.resolve(fn()).catch(()=>{}).then(()=>{host.animate([{transform:`translateX(${dir*48}px)`,opacity:0},{transform:'translateX(0)',opacity:1}],{duration:170,easing:'ease-out'})});
+    };
+  }catch(e){return fn()}
+}
 function tapZone(x){ // fracción horizontal de la pantalla
   if(!$('#vmenu').hidden){$('#vmenu').hidden=true;return}
   if(!$('#pill').hidden){hidePill();return}
   if($('#rpanel').classList.contains('open')){$('#rpanel').classList.remove('open');return}
-  if(x<.27){R.eng.prev();setBars(false)}else if(x>.73){R.eng.next();setBars(false)}else setBars(!barsShown());
+  const tm=turnMode();
+  if(x<.27&&tm!=='swipe'){R.eng.prev();setBars(false)}else if(x>.73&&tm!=='swipe'){R.eng.next();setBars(false)}else setBars(!barsShown());
 }
 
 /* ------------------------------------------------------------------ PDF */
@@ -1250,10 +1279,10 @@ async function startPdf(b,blob){
   stage.ontouchstart=e=>{if(e.touches.length===1){tx=e.touches[0].clientX;ty=e.touches[0].clientY}else tx=null};
   stage.ontouchend=e=>{if(tx==null)return;const dx=e.changedTouches[0].clientX-tx,dy=e.changedTouches[0].clientY-ty;tx=null;
     const s=getSelection();if(manual||(s&&!s.isCollapsed))return;
-    if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5){R.lastSel=Date.now();dx<0?eng.next():eng.prev();setBars(false)}};
+    if(turnMode()!=='tap'&&Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5){R.lastSel=Date.now();dx<0?eng.next():eng.prev();setBars(false)}};
   const eng={
-    next(){if(page+step()<=total)show(page+step())},
-    prev(){if(page===1)return;show(useSpread()?(page<=2?1:page-2):page-1)},
+    next(){if(page+step()<=total)flip($('#stage'),1,()=>show(page+step()))},
+    prev(){if(page===1)return;flip($('#stage'),-1,()=>show(useSpread()?(page<=2?1:page-2):page-1))},
     onResize(){show(page,false)},
     here(){return {page,label:'Pág. '+page}},
     async pageText(){
@@ -1322,7 +1351,7 @@ async function startEpub(b,blob){
   rend.on('touchstart',e=>{const t=e.touches&&e.touches[0];if(t&&e.touches.length===1){tx=t.screenX;ty=t.screenY}else tx=null});
   rend.on('touchend',e=>{
     if(tx==null)return;const t=e.changedTouches&&e.changedTouches[0];if(!t)return;const dx=t.screenX-tx,dy=t.screenY-ty;tx=null;
-    if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5){selAt=Date.now();dx<0?rend.next():rend.prev();setBars(false)}});
+    if(turnMode()!=='tap'&&Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5){selAt=Date.now();dx<0?R.eng.next():R.eng.prev();setBars(false)}});
   rend.on('keydown',e=>{if(e.key==='ArrowRight')rend.next();else if(e.key==='ArrowLeft')rend.prev()});
   rend.on('relocated',loc=>{
     lastLoc=loc;curCfi=loc.start.cfi;let pct=pctNow;
@@ -1336,7 +1365,7 @@ async function startEpub(b,blob){
   sl.oninput=()=>{$('#rpct').textContent=Math.round(sl.value)+' %'};
   sl.onchange=()=>{if(locReady)rend.display(ep.locations.cfiFromPercentage(sl.value/100))};
   const eng={
-    next(){rend.next()},prev(){rend.prev()},
+    next(){flip($('#epubHost'),1,()=>rend.next())},prev(){flip($('#epubHost'),-1,()=>rend.prev())},
     toc:[],
     here(){return curCfi?{cfi:curCfi,label:Math.round(pctNow)+' %'}:null},
     async pageText(){
@@ -1507,7 +1536,7 @@ STAGE.amor_final=["Al final, {P} y {B} caminaron juntos, de la mano, y por prime
  "{B} sonrió, {P} también, y no hizo falta decir nada más: lo que sentían ya se entendía."];
 STAGE.amor_triste=["Aunque el final fue amargo, {P} guardó para siempre el recuerdo de {B}, como la parte más luminosa de todo lo vivido."];
 STAGE.amor_abierto=["{P} y {B} se miraron una última vez; lo que sería de ellos quedó sin responder, esperando otro día."];
-function loveEnd(st){const m=st.ctx.mood;return polish(fill(pick(STAGE["amor_"+m]||STAGE.amor_final),st.ctx))}
+function loveEnd(st){const m=st.ctx.mood;if(st.ctx.C&&m!=="triste"&&m!=="abierto")return polish(fill(pick(STAGE.amor3_final),st.ctx));return polish(fill(pick(STAGE["amor_"+m]||STAGE.amor_final),st.ctx))}
 const ROMT=["enemigos","prohibido","celos","reencuentro","amigos","falsa"];
 const TROPES=[["enemigos","Enemigos a amantes"],["prohibido","Amor prohibido"],["secreto","Un secreto oscuro"],["traicion","Traición"],["celos","Celos o triángulo"],["rescate","Rescate"],["reencuentro","Reencuentro"],["amigos","Amigos de siempre"],["falsa","Falsa pareja"]];
 const TROPE={
@@ -1542,12 +1571,210 @@ const AMOR_P=[
  "Esa noche, bajo la luz de {L}, se dijeron todo lo que habían callado. Al final, la puerta se cerró y el resto quedó solo para ellos."];
 STAGE.prologo=["Nadie en {L} imaginaba que {t} cambiaría la vida de {P} para siempre.","Si alguien le hubiera dicho a {P} cómo terminaría todo, no lo habría creído. Pero eso aún estaba por ocurrir.","Hay secretos que pesan más que el mundo entero. {P} estaba a punto de descubrir el suyo."];
 STAGE.gancho=["Pero lo peor aún no había llegado.","Y entonces, desde la oscuridad, alguien pronunció su nombre.","{P} aún no lo sabía, pero esa decisión lo cambiaría todo.","Detrás de la puerta, algo se movió.","Lo que {P} leyó en la última línea le heló la sangre.","Y fue entonces cuando {V} hizo su jugada."];
+
+GENRES.push(["drama","Drama"],["superheroes","Superhéroes"],["sobrenatural","Sobrenatural"],["distopia","Distopía"],["escolar","Escolar"],["epoca","Época"]);
+Object.assign(GEN,{
+ drama:{lugar:["una casa que guardaba demasiados silencios","un hospital de pasillos largos y luces frías","la cocina de un restaurante a punto de quebrar","un pueblo donde todos se conocían y nadie decía la verdad","una estación de autobuses a medianoche"],
+  lugar2:["el patio de la casa vieja","la sala de espera","el cementerio junto a la carretera","el balcón del tercer piso"],
+  objeto:["una carta que nadie se atrevía a abrir","un testamento con una cláusula extraña","una llave de una casa que ya no existía","un álbum con una página arrancada","un teléfono que seguía sonando"],
+  villano:["un secreto familiar","una deuda imposible de pagar","la culpa de algo que nunca se dijo","un pasado que volvía a llamar a la puerta"],
+  aliado:[{r:"un hermano que siempre llegaba tarde",n:"Joaquín"},{r:"una amiga que sabía demasiado",n:"Elena"},{r:"una vecina de ojos cansados",n:"Doña Rosa"},{r:"un viejo amigo del que no se sabía nada",n:"Ramiro"}],
+  atm:["Nadie en la casa pronunció una palabra durante la cena.","Afuera llovía, y la lluvia parecía escuchar.","Un reloj marcaba las horas con una puntualidad cruel.","El aire pesaba, como antes de una verdad."],
+  w:["perdonar lo imperdonable","salvar a su familia de sí misma","descubrir la verdad sobre su pasado"],tit:["Lo que nadie dijo","La casa de los silencios"]},
+ superheroes:{lugar:["una ciudad de rascacielos que nunca dormía","la azotea de un edificio con vista a toda la ciudad","una base secreta bajo un viejo museo","un laboratorio abandonado a las afueras","un puente colgante envuelto en niebla"],
+  lugar2:["el callejón detrás del banco","la torre del reloj","el muelle industrial","un tejado bajo la lluvia"],
+  objeto:["un traje que brillaba en la oscuridad","un reloj que daba poderes por un minuto","una esfera de energía inestable","un dispositivo con las iniciales de alguien conocido","un cristal que susurraba"],
+  villano:["un científico que quería rehacer el mundo","una organización sin rostro","una sombra con poderes prestados","un antiguo héroe convertido en amenaza"],
+  aliado:[{r:"un genio de la tecnología con muy mal humor",n:"Dante"},{r:"una periodista que lo investigaba todo",n:"Nora"},{r:"un veterano con la voz más calmada del mundo",n:"Coronel Ibarra"},{r:"un joven con poderes que aún no controlaba",n:"Teo"}],
+  atm:["Las sirenas aullaban a lo lejos.","Un helicóptero cruzó el cielo y apagó el silencio.","La ciudad entera parecía contener el aliento.","Algo brilló entre los edificios y se apagó."],
+  w:["proteger a quienes amaba sin revelar su secreto","controlar un poder que crecía cada día","detener un plan que ya estaba en marcha"],tit:["El peso del poder","La ciudad que no dormía"]},
+ sobrenatural:{lugar:["una mansión de ventanas siempre cerradas","un pueblo donde la niebla nunca se iba","un bosque donde la luna parecía más grande","una iglesia abandonada al borde del acantilado","un internado construido sobre un cementerio"],
+  lugar2:["el sótano sellado","el claro de los lobos","la cripta bajo la capilla","el salón de los espejos"],
+  objeto:["un colgante que latía como un corazón","un diario con la letra de alguien muerto","una daga de plata grabada","un espejo que no devolvía el reflejo","un medallón con una mancha de sangre vieja"],
+  villano:["un linaje inmortal con hambre antigua","una manada sin piedad","un hechizo que no se podía romper","una criatura que llevaba siglos esperando"],
+  aliado:[{r:"un cazador retirado con demasiadas cicatrices",n:"Elías"},{r:"una bruja de risa peligrosa",n:"Morgana"},{r:"un vampiro que juraba no morder a nadie",n:"Lucien"},{r:"un lobo que cuidaba el bosque",n:"Bastián"}],
+  atm:["La luna asomó roja entre las nubes.","Algo se movió entre los árboles, sin hacer ruido.","Las velas se apagaron a la vez.","Un aullido lejano heló la noche."],
+  w:["romper una maldición familiar","proteger a quien amaba de lo que acechaba","descubrir qué era en realidad"],tit:["Bajo la luna roja","Lo que dormía en la niebla"]},
+ distopia:{lugar:["un distrito gris donde la comida se racionaba","una ciudad vigilada por mil cámaras","una arena construida para que nadie saliera igual","un refugio subterráneo sin ventanas","una capital de lujo que escondía crueldad"],
+  lugar2:["el mercado negro","los túneles de servicio","la plaza de las ceremonias","la zona prohibida tras el muro"],
+  objeto:["un comunicador clandestino","una lista con nombres tachados","una semilla de una planta que ya no existía","un mapa de la vida de antes","un brazalete que rastreaba cada paso"],
+  villano:["un gobierno que lo controlaba todo","un líder que sonreía mientras castigaba","un sistema que premiaba la obediencia","los guardias de la medianoche"],
+  aliado:[{r:"una mecánica con la mirada afilada",n:"Brisa"},{r:"un exsoldado arrepentido",n:"Marcos"},{r:"una niña que lo veía todo desde las alturas",n:"Pía"},{r:"un rebelde con una cicatriz en la frente",n:"Kael"}],
+  atm:["Una sirena anunció el toque de queda.","El cielo, siempre gris, no dejaba ver las estrellas.","Alguien susurró una palabra prohibida.","Las pantallas de la plaza parpadearon, mostrando una cara conocida."],
+  w:["sobrevivir un día más sin traicionar a nadie","encender una chispa de rebeldía","escapar del lugar que lo había visto nacer"],tit:["Bajo vigilancia","Lo que quedó del mundo"]},
+ escolar:{lugar:["un instituto con pasillos que olían a verano","el aula del fondo, la del último asiento","la cafetería a la hora del recreo","el campo de deportes al atardecer","la biblioteca donde nadie iba"],
+  lugar2:["las gradas vacías","la azotea del colegio","el patio trasero","el baile de fin de curso"],
+  objeto:["una nota doblada en cuatro","un cuaderno lleno de dibujos","una chaqueta del equipo","una playlist compartida","una foto del anuario"],
+  villano:["un rumor que corría más rápido que la verdad","un grupo que mandaba en el instituto","la presión de ser quien todos esperaban","un examen que decidía el futuro"],
+  aliado:[{r:"una mejor amiga con una lengua sin filtro",n:"Mía"},{r:"un compañero de banco que lo notaba todo",n:"Álex"},{r:"un profesor que escuchaba de verdad",n:"Profe Salas"},{r:"un chico del club de teatro",n:"Nico"}],
+  atm:["Sonó el timbre y el pasillo se llenó de ruido.","Alguien reía muy fuerte al fondo del aula.","El sol entraba por la ventana en rayas.","Los casilleros se cerraron, uno tras otro."],
+  w:["atreverse a ser quien era","decirle lo que sentía antes de que acabara el curso","dejar de fingir que todo estaba bien"],tit:["El último asiento","Lo que no dije en el pasillo"]},
+ epoca:{lugar:["un salón de baile iluminado por mil velas","una mansión de campo rodeada de jardines","un carruaje que cruzaba la niebla","un palacio donde cada sonrisa era una estrategia","un pequeño pueblo con costumbres antiguas"],
+  lugar2:["el jardín de los rosales","la biblioteca del conde","el balcón sobre el salón","el camino real"],
+  objeto:["un abanico con un mensaje escondido","una carta sellada con lacre","un anillo de familia","un retrato que no debía mostrarse","una invitación sin remitente"],
+  villano:["las apariencias de la alta sociedad","un compromiso arreglado","un rumor en boca de una dama","un título que pesaba más que el amor"],
+  aliado:[{r:"una dama de compañía de lengua afilada",n:"Beatriz"},{r:"un primo bromista",n:"Leopoldo"},{r:"una tía que sabía todos los secretos",n:"Tía Adelina"},{r:"un mayordomo de mirada discreta",n:"Ambrosio"}],
+  atm:["Una orquesta lejana tocaba un vals.","Los abanicos se movían como alas de pájaros nerviosos.","Un murmullo cruzó el salón al verlos.","Las velas temblaron cuando se abrió la puerta."],
+  w:["escapar de un matrimonio sin amor","descubrir quién escribía aquellas cartas","salvar el honor de su familia"],tit:["Un baile para dos","El secreto del conde"]}
+});
+// más variedad en los géneros que ya existían
+const MORE={
+ fantasia:{lugar:["una academia de magia escondida entre montañas","el trono vacío de un reino olvidado","una isla que solo aparecía con la marea baja"],villano:["un hechicero que coleccionaba nombres","una corona que corrompía a quien la usaba"],objeto:["una varita que elegía a su dueño","un grimorio que se escribía solo"],atm:["Una luz verdosa flotó entre los árboles.","El suelo vibró con una magia antigua."],w:["romper un hechizo antiguo","encontrar el lugar al que pertenecía"]},
+ misterio:{lugar:["una mansión con una habitación sin puerta","un teatro cerrado desde hacía treinta años","un tren detenido en medio de la nada"],villano:["alguien que sonreía demasiado","un testigo que mentía mejor que nadie"],objeto:["una fotografía con un rostro tachado","una llave sin cerradura"],atm:["Una sombra se movió detrás de la cortina.","El reloj se detuvo justo a las doce."],w:["descubrir quién estaba detrás de todo","probar su inocencia"]},
+ scifi:{lugar:["una estación orbital a punto de perder la órbita","una colonia en un planeta de dos soles","una ciudad dentro de una nave generacional"],villano:["una inteligencia que decidió que sobraban","un imperio que lo registraba todo"],objeto:["un núcleo de energía robado","un mensaje de una civilización extinta"],atm:["Las luces de emergencia tiñeron todo de rojo.","El silencio del espacio pareció escuchar."],w:["salvar a la tripulación antes de que se acabara el aire","descubrir de dónde venía la señal"]},
+ aventura:{lugar:["un volcán dormido lleno de tesoros","un río de aguas rojas en plena selva","una ciudad perdida bajo la arena"],villano:["un cazatesoros sin escrúpulos","una tormenta que no se movía"],objeto:["una brújula que apuntaba al peligro","un mapa dibujado en un pergamino de piel"],atm:["Los gritos de la selva se volvieron un murmullo extraño.","El mapa temblaba entre sus manos."],w:["llegar al tesoro antes que nadie","volver con vida de la expedición"]},
+ terror:{lugar:["una casa donde todos los relojes iban al revés","un hospital abandonado con una luz encendida","un camino sin salida que siempre volvía al mismo punto"],villano:["algo que imitaba voces conocidas","una presencia que aprendía de ellos"],objeto:["un muñeco que cambiaba de sitio","una grabación con una voz que no debía estar ahí"],atm:["Una puerta se cerró sola en el piso de arriba.","Algo respiró muy cerca, aunque no había nadie."],w:["salir de allí antes del amanecer","descubrir qué quería aquello"]},
+ romance:{lugar:["un festival de luces en medio de la ciudad","una casa en la playa fuera de temporada","un tren nocturno con las ventanas empañadas"],villano:["una promesa hecha a otra persona","la distancia entre dos ciudades"],objeto:["un anillo guardado en un cajón","una nota debajo de la puerta"],atm:["Una canción lenta salía de algún lugar.","El mundo parecía haber bajado el volumen."],w:["atreverse a quedarse","elegir con el corazón por primera vez"]},
+ humor:{lugar:["una boda que salía cada vez peor","una oficina donde todo se rompía","un crucero con demasiados problemas"],villano:["un vecino con un plan absurdo","un gato que lo sabía todo"],objeto:["un pastel con un mensaje equivocado","una maleta que no era la suya"],atm:["Alguien tropezó con una bandeja de canapés.","Se oyó una risa nerviosa al fondo."],w:["salvar la fiesta sin que nadie se enterara","arreglar un malentendido que solo empeoraba"]}
+};
+for(const g in MORE){if(!GEN[g])continue;for(const k in MORE[g])(GEN[g][k]||(GEN[g][k]=[])).push(...MORE[g][k])}
+const norm=s=>(s||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
+const KW={
+ fantasia:["fantasia","magia","magic","dragon","hechic","mago","bruja","reino","elfo","hada","princesa","castillo","encantad"],
+ misterio:["misterio","detective","crimen","pista","asesin","sospechos","investig","desaparec","enigma"],
+ scifi:["ciencia ficcion","espacio","nave","robot","planeta","futuro","alien","extraterrestre","galaxia","androide","astronauta"],
+ aventura:["aventura","tesoro","selva","isla","explorador","expedicion","pirata","jungla","mapa"],
+ terror:["terror","miedo","fantasma","embrujad","susto","monstruo","paranormal","demonio","maldit"],
+ romance:["romance","romantic","amor","enamor","beso","pareja","corazon"],
+ humor:["humor","gracios","divertid","comedia","chiste","absurd","ridicul","risa"]};
+Object.assign(KW,{
+ drama:["drama","familia","secreto familiar","duelo","hospital","herencia","perdida"],
+ superheroes:["superheroe","poderes","mutante","vengador","justiciero"],
+ sobrenatural:["vampir","hombre lobo","licantrop","sobrenatural","hechizo oscuro"],
+ distopia:["distopia","distopico","rebelion","regimen","apocalips","sobreviv"],
+ escolar:["instituto","colegio","escuela","preparatoria","secundaria","compañero de clase","adolescent"],
+ epoca:["epoca","siglo","baile","conde","duque","victorian","regencia","noble"]});
+// sensación de "otro mundo" sin nombrar la saga
+const MUNDOS=["un mundo aparte, distinto a todo lo que conocía","una ciudad que nadie recordaba haber visto en ningún mapa","un lugar donde las reglas de siempre ya no valían"];
+const UNIV=[
+ {k:["harry potter","hogwarts","potter","hechicer"],gk:"fantasia",L:["un castillo antiguo donde las escaleras cambiaban de lugar","una escuela de magia escondida entre montañas","un pasillo de velas flotantes y retratos que susurraban"],L2:["un bosque prohibido lleno de criaturas","un invernadero de plantas peligrosas","una biblioteca con libros que mordían"],atm:["Las velas flotaban sobre sus cabezas, ajenas al peligro.","Un retrato murmuró algo al verlos pasar.","Una criatura invisible rozó la pared."]},
+ {k:["marvel","avengers","vengadores","spider","batman","superman","xmen","x-men","deadpool","iron man","thor","capitan america","dc comics"],gk:"superheroes",L:["una ciudad de rascacielos donde los héroes patrullaban el cielo","una base secreta bajo la ciudad","una azotea con vista a toda la ciudad"],L2:["el callejón detrás del banco","una torre con un reactor latiendo en el sótano","un tejado bajo la lluvia"],atm:["Un destello cruzó el cielo y todos alzaron la vista.","Las sirenas aullaban a lo lejos.","La ciudad entera parecía contener el aliento."]},
+ {k:["juegos del hambre","hunger games","divergente","maze runner","laberinto","handmaid"],gk:"distopia",L:["un distrito gris donde el hambre mandaba","una arena construida para que nadie saliera igual","una capital de lujo que escondía crueldad"],L2:["el mercado negro","los túneles bajo el muro","la plaza de las ceremonias"],atm:["Una sirena anunció el toque de queda.","El cielo, siempre gris, no dejaba ver las estrellas.","Las pantallas de la plaza parpadearon."]},
+ {k:["bridgerton","orgullo y prejuicio","jane austen","downton","regencia"],gk:"epoca",L:["un salón de baile iluminado por mil velas","una mansión de campo rodeada de jardines","un palacio donde cada sonrisa era una estrategia"],L2:["el jardín de los rosales","la biblioteca del conde","el balcón sobre el salón"],atm:["Una orquesta lejana tocaba un vals.","Los abanicos se movían como alas nerviosas.","Un murmullo cruzó el salón al verlos."]},
+ {k:["crepusculo","twilight","vampir","lobos","hombre lobo","teen wolf","dracula","chronicas","cronicas"],gk:"sobrenatural",L:["un pueblo donde la niebla nunca se iba","una mansión de ventanas siempre cerradas","un bosque donde la luna parecía más grande"],L2:["el claro de los lobos","la cripta bajo la capilla","el salón de los espejos"],atm:["La luna asomó roja entre las nubes.","Algo se movió entre los árboles sin hacer ruido.","Un aullido lejano heló la noche."]},
+ {k:["heartstopper","elite","euphoria","riverdale","glee","mean girls","high school","a todos los chicos"],gk:"escolar",L:["un instituto con pasillos que olían a verano","el campo de deportes al atardecer","la cafetería a la hora del recreo"],L2:["las gradas vacías","la azotea del colegio","el baile de fin de curso"],atm:["Sonó el timbre y el pasillo se llenó de ruido.","Alguien reía muy fuerte al fondo del aula.","Los casilleros se cerraron, uno tras otro."]},
+ {k:["star wars","star trek","dune","guardianes de la galaxia","mandalorian","interestelar","foundation"],gk:"scifi",L:["una nave que cruzaba el espacio profundo","un planeta desierto de dos soles","una estación orbital llena de viajeros de mil mundos"],L2:["el hangar de reparaciones","la cantina del puerto estelar","un asteroide con una base escondida"],atm:["Las luces de la nave parpadearon.","El silencio del espacio pareció escuchar.","Un motor lejano zumbó al despertar."]},
+ {k:["senor de los anillos","tolkien","hobbit","juego de tronos","game of thrones","narnia","percy jackson","eragon","shadow and bone","naruto","one piece","avatar","zelda","genshin","demon slayer"],gk:"fantasia",L:["un reino de montañas y torres de piedra","una aldea al pie de un volcán dormido","un camino antiguo entre dos reinos en guerra"],L2:["una fortaleza en ruinas","un bosque de árboles milenarios","un puerto donde zarpaban barcos con velas negras"],atm:["Un cuerno sonó a lo lejos, anunciando algo.","El viento traía olor a humo y a hierro.","Las banderas de los reinos se agitaron al mismo tiempo."]},
+ {k:["stranger things","scream","conjuring","five nights","slender"],gk:"terror",L:["un pueblo pequeño con un mundo invertido bajo la tierra","un caserón donde los pasillos no terminaban","un bosque donde las luces se apagaban solas"],L2:["el sótano de la casa vieja","un túnel que no estaba en ningún plano","la habitación del fondo"],atm:["Las luces parpadearon y se apagaron.","Algo respiró muy cerca, aunque no había nadie.","Un zumbido bajo recorrió las paredes."]}
+];
+const uniMatch=u=>{const n=norm(u||"");if(!n)return null;return UNIV.find(e=>e.k.some(w=>n.includes(w)))||null};
+const LOVE3=[
+ "Entre {P}, {B} y {C} había una tensión que nadie sabía nombrar: tres miradas que se buscaban y se esquivaban a la vez.",
+ "{P} no sabía a quién mirar primero: {B} le daba calma y {C} le daba vértigo.",
+ "—No tenemos por qué elegir —dijo {C}, y el silencio que siguió fue lo más honesto que habían compartido.",
+ "{B} y {C} se miraron por encima del hombro de {P}, y por primera vez ninguno sintió celos: solo ganas de quedarse los tres juntos.",
+ "Esa noche en {L} los tres hablaron sin máscaras. Nadie prometió nada, pero ninguno quiso irse.",
+ "{C} tomó la mano de {P}; {B} tomó la otra. Y el miedo, por un momento, pareció menor entre los tres."];
+STAGE.amor3_final=["Al final, {P}, {B} y {C} se quedaron juntos viendo amanecer, sin etiquetas ni explicaciones, y eso fue suficiente."];
+function parseChars(txt){
+  const r={first:"",love:[],ally:[],enemy:[],plain:[]};
+  const raw=(txt||"").trim();if(!raw)return r;
+  const gs=raw.split(/\s*[,;]\s*/).filter(Boolean).map(g=>{
+    const m=g.split(/\s*(\/|\*|\||\s[-–—]\s)\s*/),names=[],ops=[];
+    m.forEach((x,i)=>{if(i%2===0){const t=x.trim();if(t)names.push(t)}else ops.push(x.trim())});
+    return {names,ops,op:ops[0]||""}});
+  r.first=(gs[0]&&gs[0].names[0])||"";
+  for(const g of gs){
+    if(!g.op){g.names.forEach(n=>n.split(/\s+y\s+/).forEach(x=>{x=x.trim();if(x)r.plain.push(x)}));continue}
+    g.names.forEach((n,i)=>{
+      if(n===r.first)return;
+      const op=g.names[0]===r.first?(g.ops[i-1]||g.op):(i===0?g.op:(g.ops[i-1]||g.op));
+      const tgt=g.names.includes(r.first)?(op==="/"?r.love:op==="*"?r.enemy:r.ally):(op==="*"?r.enemy:r.ally);
+      if(!tgt.includes(n))tgt.push(n);
+    });
+  }
+  r.plain=[r.first].concat(r.plain.filter(n=>n!==r.first)).filter(Boolean);
+  return r;
+}
+const warn=t=>`<details class="wn"><summary>ⓘ</summary><span>${t}</span></details>`;
+
+
+STAGE.inicio.push(
+ "Era {t} cuando {P} se dio cuenta de que ya no podía seguir fingiendo. En {L} nadie preguntaba demasiado, y eso era justo lo que necesitaba para {W}.",
+ "A {P} le habían enseñado que a {L} no se iba sin motivo. Por eso, cuando {t} cruzó el umbral, supo que ya no había manera de dar marcha atrás.",
+ "Lo primero que {P} notó al llegar a {L} fue el silencio. Lo segundo, que alguien había dejado la puerta entreabierta, como esperándo{lo}.",
+ "{P} nunca le contaba a nadie por qué había llegado a {L}. Pero esa mañana, frente al espejo, se prometió que hoy sería distinto: hoy empezaría a {W}.");
+STAGE.detonante.push(
+ "Todo cambió con un detalle mínimo: {O} apareció donde no debía. {P} lo miró un buen rato, con la sensación de que acababa de empezar algo que ya no podría detener.",
+ "El mensaje llegó sin remitente y decía solo una frase: «Ya sabemos lo que buscas». {P} sintió un escalofrío; alguien más iba tras {O}.",
+ "—No deberías haber venido —dijo una voz a su espalda. {P} se giró despacio. Era {A}, y no parecía venir con buenas noticias.",
+ "Fue {A} quien rompió la calma: {V} había movido ficha, y el tiempo para {W} se acababa.");
+STAGE.desarrollo.push(
+ "{P} repasó mentalmente cada paso, buscando el error. No lo encontró, y eso fue lo que más {lo} inquietó: si todo estaba bien, ¿por qué sentía que {lo} estaban vigilando?",
+ "—¿Por qué haces esto? —preguntó {A}.\n—Porque alguien tiene que hacerlo —respondió {P}, aunque ni siquiera {p} estaba segur{o} de creérselo.",
+ "Una lluvia fina empezó a caer sobre {L2}. {P} se subió el cuello y siguió caminando; en momentos así, pensar era peor que sentir frío.",
+ "{A} guardó silencio un largo rato. —Hay cosas sobre {V} que no te he contado —admitió al fin—. Y no creo que te vayan a gustar.",
+ "Esa noche {P} no pudo dormir. Daba vueltas pensando en {W}, en lo cerca que estaba y en lo mucho que podía perder por el camino.",
+ "Un descuido bastó. {V} aprovechó el instante y {P} apenas logró escapar, con el corazón en la garganta y las manos temblando.",
+ "Por un segundo, {P} se vio a sí mism{o} desde fuera: cansad{o}, sucio, aferrad{o} a una idea que nadie más entendía. Y aun así, no pensaba soltarla.",
+ "En {L2} el tiempo parecía correr distinto. {P} perdió la cuenta de las horas, hasta que {A} le puso una mano en el hombro y dijo que ya era momento de seguir.",
+ "—Si fallamos, no habrá otra oportunidad —dijo {A}. {P} asintió. No hacía falta decir más; los dos sabían lo que estaba en juego.",
+ "Había algo extraño en la forma en que {V} los observaba desde lejos, como quien espera con paciencia a que la presa se canse. {P} apretó los dientes y no apartó la vista.");
+STAGE.giro.push(
+ "Fue entonces cuando {P} entendió lo que llevaba semanas sin ver: {A} no había aparecido por casualidad. Todo estaba conectado con {O}, y con {V}.",
+ "La verdad llegó en forma de una carta vieja. {P} la leyó dos veces, incapaz de creerla: aquello cambiaba todo lo que sabía sobre {W}.",
+ "Una puerta que {P} había dado por cerrada se abrió sola. Al otro lado esperaba {V}, como si hubiera aguardado ese momento durante años.");
+STAGE.climax.push(
+ "No hubo discursos ni música épica. Solo {P}, {V} y el silencio de {L2}. Cuando por fin se movieron, {P} no pensó: simplemente actuó.",
+ "{A} cayó, y por un instante el mundo se partió en dos. {P} gritó, corrió y se interpuso entre {V} y todo lo que importaba. No iba a perder otra vez.",
+ "El plan se vino abajo, así que {P} improvisó. Con las manos temblando y {A} gritándole desde atrás, hizo lo único que quedaba: confiar.");
+STAGE.final.push(
+ "Esa noche, {P} se quedó mirando el cielo de {L} hasta que salió el último lucero. Había costado más de lo que imaginó, pero {W} ya no era un sueño: era un recuerdo.",
+ "Nadie volvió a hablar de lo ocurrido, pero {P} sabía que algo había cambiado para siempre. Guardó {O} en un cajón y sonrió; la historia, al fin, era suya.",
+ "Al amanecer, {A} le dejó un último mensaje: «Gracias por no rendirte». {P} lo leyó mil veces antes de dormir tranquil{o}.");
+const INTERIOR=[
+ "{P} no sabía si lo que sentía era miedo o emoción. Quizá eran las dos cosas.",
+ "Había aprendido a no esperar demasiado de nadie. Pero esta vez, algo en su interior se negaba a rendirse.",
+ "Tenía las manos frías y el corazón desbocado. {P} respiró hondo y contó hasta tres.",
+ "A veces {P} se preguntaba cuándo se había vuelto tan terc{o}. Luego recordaba {W}, y la respuesta era evidente.",
+ "Era una locura. {P} lo sabía. Y aun así, no habría querido estar en ningún otro lugar.",
+ "Lo peor no era el miedo, sino la duda: ¿y si todo lo que creía era mentira?",
+ "{P} cerró los ojos un instante y se permitió, solo por ahora, no ser fuerte.",
+ "Pensó en casa, en lo sencillo que sería volver. Pero ya no había casa a la que volver sin haber terminado esto."];
+const TRANS=["Poco después, ","Más tarde, ","Un rato después, ","Entonces, ","Sin previo aviso, "];
+function trans(t,c){
+  if(/^[—«"¿¡]/.test(t)||/^Capítulo/.test(t))return t;
+  const keep=[c.P,c.B,c.C,c.A,c.V].filter(Boolean).some(n=>t.startsWith(n));
+  return pick(TRANS)+(keep?t:t[0].toLowerCase()+t.slice(1));
+}
+function devText(st){
+  let t=devText0(st);
+  if(Math.random()<.3)t=trans(t,st.ctx);
+  if(Math.random()<.3)t+="\n\n"+polish(fill(pick(INTERIOR),st.ctx));
+  return t;
+}
+/* evita repetir palabra por palabra el objeto, el lugar o la meta: tras la primera vez, los nombra de otra forma */
+const defOf=v=>{const m=String(v||"").match(/^(un|una|el|la|los|las)\s+([^\s,.;:]+)/i);if(!m)return null;return ({un:"el",una:"la",el:"el",la:"la",los:"los",las:"las"})[m[1].toLowerCase()]+" "+m[2]};
+function variate(prev,add,c){
+  let out=add;
+  const alts={O:[defOf(c.O),"aquello"],L:[defOf(c.L),"aquel lugar"],L2:[defOf(c.L2),"aquel sitio"],W:["su meta","aquel propósito"]};
+  for(const k of ["O","L","L2","W"]){
+    const v=c[k];if(!v||String(v).length<8)continue;
+    let seen=prev.includes(v),n=0,i=0,res="";
+    while(true){
+      const j=out.indexOf(v,i);
+      if(j<0){res+=out.slice(i);break}
+      res+=out.slice(i,j);
+      if(!seen){seen=true;res+=v}
+      else{
+        const al=alts[k][n++%alts[k].length];
+        if(!al)res+=v;
+        else{const start=j===0||/[.!?\n]\s*$/.test(out.slice(Math.max(0,j-3),j))||/[.!?]\s$/.test(out.slice(Math.max(0,j-2),j));res+=start?al[0].toUpperCase()+al.slice(1):al}
+      }
+      i=j+v.length;
+    }
+    out=res;
+  }
+  return out.replace(/\bde el\b/g,"del").replace(/\ba el\b/g,"al");
+}
+
 function buildQueue(st){
   const c=st.ctx;
   const tl=[];for(const t of (c.tropes||[]))if(TROPE[t])tl.push(...shuffle(TROPE[t].slice()));
   const n=c.int==="extremo"?4:3;
   const pl=c.int==="suave"?[]:shuffle(PELIGRO.slice()).slice(0,n).concat(c.int==="extremo"?shuffle(EXTREMO.slice()).slice(0,3):[]);
   const ll=c.B?(c.rom==="apasionado"?shuffle(STAGE.amor.slice()).slice(0,2).concat(shuffle(AMOR_P.slice())):shuffle(STAGE.amor.slice())):[];
+  if(c.C)ll.unshift(...shuffle(LOVE3.slice()));
   const q=[],L=Math.max(tl.length,pl.length,ll.length);
   for(let i=0;i<L;i++)for(const l of [ll,tl,pl])if(l[i])q.push(l[i]);
   return q;
@@ -1562,27 +1789,18 @@ function newCtx(gk,name,g){
 function stageText(st,key,withAt){
   const G=GEN[st.ctx.gk];
   if(key==="final"&&st.ctx.mood&&STAGE["final_"+st.ctx.mood])key="final_"+st.ctx.mood;
-  return polish(fill((withAt&&Math.random()<.7?"{AT} ":"")+pick(STAGE[key]),{...st.ctx,AT:pick(G.atm)}));
+  return polish(fill((withAt&&Math.random()<.7?"{AT} ":"")+pick(STAGE[key]),{...st.ctx,AT:pick(st.ctx.atmU||G.atm)}));
 }
-function devText(st){
+function devText0(st){
   const c=st.ctx;if(!c.X)c.X=c.B||c.A;
   if(!st.dev){st.dev=shuffle(STAGE.desarrollo.map((_,i)=>i));st.di=0}
   if(!st.q)st.q=buildQueue(st);
   const idx=st.di++;
   if(st.q.length&&idx%3!==2)return polish(fill(st.q.shift(),c));
   const G=GEN[c.gk],tpl=STAGE.desarrollo[st.dev[idx%st.dev.length]];
-  return polish(fill((Math.random()<.6?"{AT} ":"")+tpl,{...c,AT:pick(G.atm)}));
+  return polish(fill((Math.random()<.6?"{AT} ":"")+tpl,{...c,AT:pick(c.atmU||G.atm)}));
 }
 function endParts(st,parts){parts.push(stageText(st,"giro"),stageText(st,"climax",true));if(st.ctx.B)parts.push(loveEnd(st));parts.push(stageText(st,"final"));st.ended=true}
-const norm=s=>(s||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
-const KW={
- fantasia:["fantasia","magia","magic","dragon","hechic","mago","bruja","reino","elfo","hada","princesa","castillo","encantad"],
- misterio:["misterio","detective","crimen","pista","asesin","sospechos","investig","desaparec","enigma"],
- scifi:["ciencia ficcion","espacio","nave","robot","planeta","futuro","alien","extraterrestre","galaxia","androide","astronauta"],
- aventura:["aventura","tesoro","selva","isla","explorador","expedicion","pirata","jungla","mapa"],
- terror:["terror","miedo","fantasma","embrujad","susto","monstruo","paranormal","demonio","maldit"],
- romance:["romance","romantic","amor","enamor","beso","pareja","corazon"],
- humor:["humor","gracios","divertid","comedia","chiste","absurd","ridicul","risa"]};
 const KEYS={lugar:"L",lugares:"L",objeto:"O",villano:"V",enemigo:"V",antagonista:"V",aliado:"A",amigo:"A",amiga:"A",quiere:"W",deseo:"W",meta:"W",objetivo:"W",universo:"U",saga:"U",serie:"U",pelicula:"U",personajes:"C"};
 function parseIdea(txt){
   const raw=(txt||"").trim(),res={over:{},rest:""};if(!raw)return res;
@@ -1642,13 +1860,14 @@ function understood(o){
 const openingFrom=t=>{t=t.replace(/\s+/g," ").trim();if(!t)return "";if(!/[.!?…]$/.test(t))t+=".";return t[0].toUpperCase()+t.slice(1)};
 function buildStory(o0,base){
   const pr=parseIdea(o0.idea||"");
-  const pair=o0.pair||pr.pair||"";
+  const CP=parseChars((o0.chars||"").trim()||pr.over.C||"");
+  const pair=o0.pair||pr.pair||(CP.love.length>1?"bi":CP.love.length?"x":"");
   const uni=((o0.uni||"").trim()||pr.over.U||"").trim();
-  const chars=((o0.chars||"").trim()||pr.over.C||"").split(/\s*(?:,|;|\sy\s)\s*/).map(x=>x.trim()).filter(Boolean);
+  const chars=CP.plain;
   let g=o0.g||pr.g||null;if(pair==="gay")g="m";else if(pair==="les")g="f";
   const int=o0.int||pr.int||"intenso",rom=o0.rom||pr.rom||"tierno";
   const tropes=[...new Set([...(o0.tropes||[]),...(pr.tropes||[])])];
-  const o={...o0,gk:pr.gk||o0.gk,name:(o0.name||"").trim()||chars[0]||pr.name||"",g,len:pr.len||o0.len};
+  const o={...o0,gk:pr.gk||((uniMatch(uni)||{}).gk&&!o0.gkSet?uniMatch(uni).gk:o0.gk),name:(o0.name||"").trim()||chars[0]||pr.name||"",g,len:pr.len||o0.len};
   const st={ctx:newCtx(o.gk,o.name,o.g),opts:{...o0},ended:false,di:0,created:Date.now()};
   const ov={...pr.over};delete ov.U;delete ov.C;
   if(base){
@@ -1658,19 +1877,29 @@ function buildStory(o0,base){
   Object.assign(st.ctx,ov);
   if(pr.mood)st.ctx.mood=pr.mood;
   st.ctx.int=int;st.ctx.rom=rom;st.ctx.tropes=tropes;
-  if(uni){st.ctx.U=uni;if(!ov.L)st.ctx.L="el mundo de "+uni;st.ctx.L2="otro rincón de "+uni;st.uni=uni}
+  if(uni||(o0.world||"").trim()){
+    const w=(o0.world||"").trim(),um=uniMatch(uni);
+    st.ctx.U=uni;st.uni=uni||null;
+    if(w){if(!ov.L)st.ctx.L=w;st.ctx.L2="otro rincón de aquel lugar"}
+    else if(um){if(!ov.L)st.ctx.L=pick(um.L);st.ctx.L2=pick(um.L2)}
+    else{if(!ov.L)st.ctx.L=pick(MUNDOS);st.ctx.L2="un rincón extraño de aquel mundo"}
+    if(um&&um.atm)st.ctx.atmU=um.atm;
+  }
   let ci=1;
   if(pair){
     const bg=pair==="gay"?"m":pair==="les"?"f":pair==="het"?(st.ctx.g==="f"?"m":"f"):pick(["f","m"]);
     const bp=bg==="f"?"ella":"él";
-    let bn=chars[ci];
-    if(bn)ci++;
+    let bn=CP.love[0]||chars[ci];
+    if(bn){if(!CP.love[0])ci++}
     else if(base&&base.B&&base.bp===bp)bn=base.B;
     else{do{bn=pick(bg==="f"?NAMES_F:NAMES_M)}while(bn===st.ctx.P)}
     st.ctx.B=bn;st.ctx.bp=bp;st.pair=pair;
+    if(pair==="bi"||CP.love.length>1){let cn=CP.love[1];if(!cn){if(base&&base.C)cn=base.C;else{do{cn=pick(NAMES_F.concat(NAMES_M))}while(cn===st.ctx.P||cn===bn)}}st.ctx.C=cn}
   }
   if(chars[ci]&&!ov.A){st.ctx.A=chars[ci];st.ctx.A1=chars[ci];ci++}
   if(chars[ci]&&!ov.V){st.ctx.V=chars[ci];ci++}
+  if(CP.ally[0]&&!ov.A){st.ctx.A=CP.ally[0];st.ctx.A1=CP.ally[0]}
+  if(CP.enemy[0]&&!ov.V)st.ctx.V=CP.enemy[0];
   st.ctx.X=st.ctx.B||st.ctx.A;
   st.dev=shuffle(STAGE.desarrollo.map((_,i)=>i));
   const parts=[];
@@ -1690,6 +1919,7 @@ function buildStory(o0,base){
     }
     st.text=out.join("\n\n");
   }else st.text=parts.join("\n\n");
+  st.text=variate("",st.text,st.ctx);
   st.title=polish(fill(pick(uni||o.name?TITULOS:TITULOS.concat(GEN[o.gk].tit)),st.ctx));
   return st;
 }
@@ -1719,27 +1949,30 @@ function renderForm(){
     <div><div class="l">El protagonista es</div><div class="stseg" id="gGnd">${segHTML([["f","Ella"],["m","Él"],["","Al azar"]],o.g||"")}</div></div>
     <div><div class="l">Romance</div><div class="stseg" id="gRomOn">${segHTML([["0","Sin romance"],["1","Con romance"]],o.pair?"1":"0")}</div></div>
     <div id="gRomBox"${o.pair?"":" hidden"}><div style="display:grid;gap:14px">
-      <div><div class="l">¿Quiénes forman la pareja?</div><div class="stseg" id="gPair">${segHTML([["het","Chico y chica"],["gay","Chico y chico"],["les","Chica y chica"],["bi","Otra combinación"]],o.pair||"het")}</div>
+      <div><div class="l">¿Quiénes forman la pareja?</div><div class="stseg" id="gPair">${segHTML([["het","Chico y chica"],["gay","Chico y chico"],["les","Chica y chica"],["bi","Más de dos / otra"]],o.pair||"het")}</div>
         <p class="hint">También lo reconozco si lo escribes arriba (“dos chicos”, “ella y ella”…). En chico y chico o chica y chica, el protagonista y su pareja son del mismo género.</p></div>
       <div><div class="l">Cómo es el romance</div><div class="stseg" id="gRT">${TROPES.filter(t=>ROMT.includes(t[0])).map(([k,t])=>`<button data-v="${k}" aria-pressed="${(o.tropes||[]).includes(k)}">${t}</button>`).join("")}</div>
         <p class="hint">Puedes elegir varios o ninguno.</p></div>
       <div><div class="l">Qué tan intenso</div><div class="stseg" id="gRom">${segHTML([["tierno","Tierno"],["apasionado","Apasionado"]],o.rom||"tierno")}</div>
-        <p class="hint">Tierno: miradas, abrazos y un primer beso. Apasionado: tensión, cercanía y besos. Las escenas íntimas se cortan antes de ser explícitas, y los personajes del romance se consideran adultos (18+).</p></div>
+        <p class="hint">Tierno: miradas, abrazos y un primer beso. Apasionado: tensión, cercanía y besos.</p>${warn("Las escenas íntimas se cortan antes de ser explícitas, y los personajes del romance se consideran adultos (18+).")}</div>
     </div></div>
-    <div><label class="l" for="gUni">Saga, película, serie o universo (opcional)</label><input type="text" id="gUni" maxlength="60" value="${esc(o.uni||"")}" autocomplete="off"></div>
-    <div><label class="l" for="gChars">Personajes (separados por coma)</label><input type="text" id="gChars" maxlength="120" value="${esc(o.chars||"")}" autocomplete="off">
-      <p class="hint">Orden: protagonista, pareja (si elegiste una), aliado y villano. Es un fanfic no oficial: la app no trae textos de esas obras, solo usa los nombres que tú escribas.</p></div>
+    <div><label class="l" for="gUni">Saga, película o serie (opcional)</label><input type="text" id="gUni" maxlength="60" value="${esc(o.uni||"")}" autocomplete="off">
+      <p class="hint">No se nombra en la historia: solo da el ambiente de ese mundo.</p></div>
+    <div><label class="l" for="gWorld">Cómo es ese mundo (opcional)</label><input type="text" id="gWorld" maxlength="120" value="${esc(o.world||"")}" autocomplete="off">
+      <p class="hint">Si quieres, descríbelo con tus palabras: un castillo de magos, una ciudad con héroes…</p></div>
+    <div><label class="l" for="gChars">Personajes y relaciones</label><input type="text" id="gChars" maxlength="120" value="${esc(o.chars||"")}" autocomplete="off">
+      <p class="hint">Pareja: <b>/</b> &nbsp; Aliados: <b>-</b> &nbsp; Enemigos: <b>*</b> &nbsp; El primero es el protagonista y los grupos se separan con comas.</p>${warn("Es un fanfic no oficial: la app no incluye textos de esas obras, solo usa los nombres que escribas.")}</div>
     <div><div class="l">Intensidad de la historia</div><div class="stseg" id="gInt">${segHTML([["suave","Suave"],["intenso","Intensa"],["extremo","Extrema"]],o.int||"intenso")}</div>
-      <p class="hint">Suave: tranquila, sin peligro. Intensa: tensión, peligro y giros. Extrema: pérdidas, dolor y situaciones al límite.</p></div>
+      <p class="hint">Suave: tranquila, sin peligro. Intensa: tensión, peligro y giros.</p>${warn("Extrema: puede incluir pérdidas, dolor y situaciones al límite.")}</div>
     <div><div class="l">Elementos de la trama (puedes elegir varios)</div><div class="stseg" id="gTro">${TROPES.filter(t=>!ROMT.includes(t[0])).map(([k,t])=>`<button data-v="${k}" aria-pressed="${(o.tropes||[]).includes(k)}">${t}</button>`).join("")}</div></div>
     <div><div class="l">Extensión</div><div class="stseg" id="gLen">${segHTML([["comienzo","Solo el comienzo"],["corta","Corta"],["media","Media"],["larga","Larga"],["epica","Muy larga"]],o.len)}</div></div>
     <div class="row"${ST.adj?" hidden":""}><button class="btn primary" id="gMake">Crear historia</button><button class="btn" id="gRand">Sorpréndeme</button><button class="btn" id="gBlank">Escribir desde cero</button></div>
     <div class="row" id="adjRow"${ST.adj?"":" hidden"}><button class="btn primary" id="aApply">Aplicar a mi historia</button><button class="btn" id="aRedo">Rehacer desde cero</button><button class="btn" id="aCancel">Cancelar</button></div>${ST.adj?'<p class="hint">Estás cambiando los ajustes de tu historia. “Aplicar” conserva lo escrito, cambia los nombres anteriores por los nuevos y lo que sigas escribiendo usará los nuevos ajustes. “Rehacer” genera una historia nueva.</p>':""}
     <p class="hint">Las historias se arman con plantillas dentro de la app, sin internet y sin límite. Puedes crear todas las que quieras, editar el texto a tu gusto, seguirlas escena por escena y guardarlas.</p></div>`;
-  bindSeg("gGen",v=>o.gk=v);bindSeg("gGnd",v=>o.g=v||null);bindSeg("gLen",v=>o.len=v);bindSeg("gPair",v=>o.pair=v);bindSeg("gRomOn",v=>{o.pair=v==="1"?(o.pair||"het"):"";$("#gRomBox").hidden=v!=="1"});bindSeg("gInt",v=>o.int=v);bindSeg("gRom",v=>o.rom=v);
+  bindSeg("gGen",v=>{o.gk=v;o.gkSet=true});bindSeg("gGnd",v=>o.g=v||null);bindSeg("gLen",v=>o.len=v);bindSeg("gPair",v=>o.pair=v);bindSeg("gRomOn",v=>{o.pair=v==="1"?(o.pair||"het"):"";$("#gRomBox").hidden=v!=="1"});bindSeg("gInt",v=>o.int=v);bindSeg("gRom",v=>o.rom=v);
   const tro=e=>{const b=e.target.closest("button");if(!b)return;o.tropes=o.tropes||[];const k=b.dataset.v,i=o.tropes.indexOf(k);if(i>=0)o.tropes.splice(i,1);else o.tropes.push(k);b.setAttribute("aria-pressed",String(i<0))};
   $("#gTro").onclick=tro;$("#gRT").onclick=tro;
-  $("#gUni").oninput=e=>{o.uni=e.target.value};$("#gChars").oninput=e=>{o.chars=e.target.value};
+  $("#gUni").oninput=e=>{o.uni=e.target.value};$("#gWorld").oninput=e=>{o.world=e.target.value};$("#gChars").oninput=e=>{o.chars=e.target.value};
   $("#gName").oninput=e=>{o.name=e.target.value};
   $("#gIdea").oninput=e=>{o.idea=e.target.value};
   $("#gUse").onchange=e=>{o.useIdea=e.target.checked};
@@ -1789,8 +2022,8 @@ function renderEditor(){
     ttsPlay(ch,()=>ttsStop());
   };
   ttsUI();
-  if($("#eMore"))$("#eMore").onclick=()=>{stSync();c.text=c.text.replace(/\s+$/,"")+"\n\n"+devText(c);t.value=c.text;growText();scrollTo(0,0);$("#stories").scrollTo({top:$("#stories").scrollHeight,behavior:"smooth"})};
-  if($("#eEnd"))$("#eEnd").onclick=()=>{stSync();const p=[];endParts(c,p);c.text=c.text.replace(/\s+$/,"")+"\n\n"+p.join("\n\n");t.value=c.text;growText();$("#eMore").disabled=true;$("#eEnd").disabled=true;$("#stories").scrollTo({top:$("#stories").scrollHeight,behavior:"smooth"})};
+  if($("#eMore"))$("#eMore").onclick=()=>{stSync();{const pv=c.text.replace(/\s+$/,"");c.text=pv+"\n\n"+variate(pv,devText(c),c.ctx)}t.value=c.text;growText();scrollTo(0,0);$("#stories").scrollTo({top:$("#stories").scrollHeight,behavior:"smooth"})};
+  if($("#eEnd"))$("#eEnd").onclick=()=>{stSync();const p=[];endParts(c,p);{const pv=c.text.replace(/\s+$/,"");c.text=pv+"\n\n"+variate(pv,p.join("\n\n"),c.ctx)}t.value=c.text;growText();$("#eMore").disabled=true;$("#eEnd").disabled=true;$("#stories").scrollTo({top:$("#stories").scrollHeight,behavior:"smooth"})};
   if($("#eAgain"))armed($("#eAgain"),"¿Reemplazar el texto?",()=>{const n=buildStory(c.opts);n.id=c.id;ST.cur=n;renderEditor()});
   $("#eCopy").onclick=()=>{stSync();const txt=(c.title?c.title+"\n\n":"")+c.text;
     const fb=()=>{t.focus();t.select();toast("Selecciona y copia el texto")};
@@ -1820,14 +2053,15 @@ function applyPal(){
   const k=getPal(),st=document.documentElement.style,p=PALS.find(x=>x[0]===k),d=isDarkUI();
   PTOK.forEach(t=>st.removeProperty(t));
   let tc=d?"#a07cf0":"#6d3fc0";
+  const hslHex=(h,sa,l)=>{sa/=100;l/=100;const a=sa*Math.min(l,1-l),f=n=>{const k=(n+h/30)%12,c=l-a*Math.max(-1,Math.min(k-3,9-k,1));return Math.round(255*c).toString(16).padStart(2,"0")};return "#"+f(0)+f(8)+f(4)};
   if(p&&k!=="morado"){
     const h=p[2],y=k==="amarillo";
     const v=d?{"--bg":`hsl(${h} 32% 9%)`,"--surface":`hsl(${h} 28% 14%)`,"--fg":`hsl(${h} 30% 93%)`,"--muted":`hsl(${h} 16% 68%)`,"--line":`hsl(${h} 24% 23%)`,"--accent":`hsl(${h} ${y?90:65}% ${y?56:66}%)`,"--accent-fg":`hsl(${h} 60% 10%)`}
       :{"--bg":`hsl(${h} 42% 94%)`,"--surface":"#ffffff","--fg":`hsl(${h} 38% 12%)`,"--muted":`hsl(${h} 18% 38%)`,"--line":`hsl(${h} 34% 85%)`,"--accent":y?`hsl(${h} 95% 52%)`:`hsl(${h} 58% 40%)`,"--accent-fg":y?"#2b2000":"#ffffff"};
     Object.assign(v,{"--wall1":`hsl(${h} 42% 22%)`,"--wall2":`hsl(${h} 48% 14%)`,"--plank1":`hsl(${h} 50% 66%)`,"--plank2":`hsl(${h} 38% 40%)`,"--onwall":`hsl(${h} 60% 95%)`,"--onwall2":`hsl(${h} 35% 80%)`});
-    for(const t in v)st.setProperty(t,v[t]);tc=v["--accent"];
+    for(const t in v)st.setProperty(t,v[t]);tc=hslHex(h,d?(y?90:65):(y?95:58),d?(y?56:66):(y?52:40));
   }
-  try{const m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content",tc)}catch(e){}
+  try{document.querySelectorAll('meta[name="theme-color"]').forEach(x=>x.remove());const m=document.createElement("meta");m.name="theme-color";m.content=tc;document.head.appendChild(m)}catch(e){}
 }
 try{matchMedia("(prefers-color-scheme: dark)").addEventListener("change",applyPal)}catch(e){}
 function palDots(){const cur=getPal();return PALS.map(([k,n,h])=>`<button class="pdot" data-pal="${k}" aria-pressed="${k===cur}" aria-label="${n}"><i style="background:hsl(${h} 60% 45%)"></i><span>${n}</span></button>`).join("")}
@@ -1853,7 +2087,7 @@ async function renderPerfil(){
     <div class="pfstats"><div><b>${list.length}</b>historias</div><div><b>${words}</b>palabras</div><div><b>${(typeof books!=="undefined"?books.length:0)}</b>libros</div></div>
     <div><div class="l">Color de la app</div><div class="pals" id="pfPals">${palDots()}</div></div>
     <div class="row"><button class="btn primary" id="pfSave">Guardar perfil</button></div>
-    <p class="hint">Tu perfil se guarda en este dispositivo y aparece como autor al compartir una historia. Publicarlas en una galería para otros usuarios necesita un servidor con cuentas; esa parte todavía no está en la app.</p></div>`;
+    </div>`;
   bindPal($("#pfPals"));
   const cur={...p};
   const setE=e=>{cur.emoji=e;$("#pfAv").textContent=e;$("#pfEm").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.e===e)))};
